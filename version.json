@@ -1,0 +1,616 @@
+{
+  "name": "LAZISMU SAD",
+  "version": "1.22.0",
+  "phase": "Fase 1 — Penghimpunan & HR-Ready",
+  "releaseDate": "2026-12-19",
+  "releases": [
+    {
+      "version": "1.22.0",
+      "date": "2026-12-19",
+      "title": "Panel Filter Lengkap Data Karyawan (HR)",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Filter lengkap pada GET /api/employees dan halaman SDM -> Data Karyawan: Pencarian bebas (Nama, NIP, Email, HP, Username), Cabang, Direktorat, Divisi, Jabatan, Status Kepegawaian, Akun Login & Role (Punya Akun / Tanpa Akun / per Role), Status Foto Wajah (Face Ready / Belum Ada Foto), serta Status Batas Login / Tanggal Selesai (Tanpa Batas / Ada Tanggal Selesai / Melewati Tanggal Selesai)."
+        },
+        {
+          "type": "added",
+          "text": "Indikator jumlah filter aktif, ringkasan hasil (Jumlah Karyawan, Face Ready, Punya Akun), dan tombol Reset cepat di panel filter Data Karyawan."
+        }
+      ]
+    },
+    {
+      "version": "1.21.0",
+      "date": "2026-12-19",
+      "title": "Role Karyawan (Self-Service) & Multi-Role Checklist di Tambah/Edit Data Karyawan",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Role bawaan baru 'Karyawan (Self-Service)' (kode EMPLOYEE, izin profile.self) khusus untuk karyawan umum agar hanya dapat mengakses My Profile (dan Absensi HR Fase 2) tanpa akses data donasi/keuangan, lengkap dengan redirect otomatis dari Dashboard (/) ke /my-profile bagi user tanpa izin dashboard.view."
+        },
+        {
+          "type": "added",
+          "text": "Checklist Multi-Role (loginRoleIds) langsung pada modal Tambah & Edit Data Karyawan (berlaku untuk pembuatan akun baru maupun pengubahan role akun yang sudah terhubung), serta tampilan badge Role aktif pada kolom Akun User di tabel Data Karyawan."
+        }
+      ]
+    },
+    {
+      "version": "1.20.0",
+      "date": "2026-12-19",
+      "title": "Tanggal Selesai Karyawan sebagai Batas Otomatis Akses Login Sistem",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Kolom Tanggal Selesai (employees.end_date) di Data Karyawan (HR) — bila diisi otomatis menjadi batas tanggal login karyawan (tersinkronisasi ke users.active_until dan ditegakkan saat login maupun verifikasi token JWT); bila dikosongkan maka tidak ada batas login."
+        },
+        {
+          "type": "added",
+          "text": "Input Tanggal Selesai (dengan tombol Hapus cepat untuk tanpa batas) di form Tambah/Edit Karyawan, tampilan status batas login di tabel Data Karyawan, serta tampilan Masa Kerja di My Profile."
+        }
+      ]
+    },
+    {
+      "version": "1.19.0",
+      "date": "2026-12-19",
+      "title": "Nama Atasan Langsung & Akun Login (User/Password) pada Tambah/Edit Data Karyawan",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Relasi hierarki Nama Atasan Langsung (employees.manager_id) di Data Karyawan (tampil di tabel Data Karyawan maupun My Profile untuk fondasi approval HR/absensi)."
+        },
+        {
+          "type": "added",
+          "text": "Pengaturan Akun Login Sistem (Username, Password & Role Awal) langsung pada form Tambah/Edit Data Karyawan — dapat membuat akun login baru untuk karyawan maupun mengubah username/reset password akun yang sudah terhubung secara aman (bcrypt)."
+        }
+      ]
+    },
+    {
+      "version": "1.18.1",
+      "date": "2026-12-19",
+      "title": "Kolom Email Karyawan pada Tambah/Edit Data Karyawan",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Menambahkan input Email Karyawan di modal Tambah/Edit Data Karyawan serta menampilkannya pada kolom Kontak tabel Data Karyawan."
+        }
+      ]
+    },
+    {
+      "version": "1.18.0",
+      "date": "2026-12-19",
+      "title": "Foto Wajah Karyawan (Face Recognition Absensi) & Halaman My Profile (Kamera + Upload)",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Upload & hapus foto wajah karyawan untuk fondasi Face Recognition absensi di Data Karyawan (HR) (POST/DELETE /api/employees/:id/photo), lengkap dengan avatar foto & indikator 'Face Ready' pada tabel karyawan."
+        },
+        {
+          "type": "added",
+          "text": "Halaman My Profile (/my-profile) untuk seluruh karyawan/petugas: melihat ringkasan kepegawaian & penempatan, memperbarui data pribadi (Nama, Email, No. HP), mengganti password, serta memperbarui foto wajah langsung dari Kamera (WebRTC + bingkai oval Face Recognition) maupun Upload file (GET/PUT /api/auth/profile, POST/DELETE /api/auth/profile/photo)."
+        },
+        {
+          "type": "added",
+          "text": "Kolom users.photo_url (tersinkronisasi otomatis dengan employees.photo_url) serta tampilan avatar foto profil & pintasan klik My Profile di Sidebar."
+        }
+      ]
+    },
+    {
+      "version": "1.17.0",
+      "date": "2026-12-19",
+      "title": "Template Import Excel & Import File Excel (.xlsx) Mutasi Bank",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Endpoint GET /api/mutations/import-template.xlsx untuk mengunduh template resmi Import Mutasi Bank (.xlsx) lengkap dengan 2 baris contoh dan sheet Panduan Pengisian."
+        },
+        {
+          "type": "added",
+          "text": "Endpoint POST /api/mutations/import-excel (multipart .xlsx, maks. 10 MB) dengan deteksi otomatis header, dukungan format tanggal Excel/DD-MM-YYYY/YYYY-MM-DD, format nominal Indonesia/internasional, proteksi duplikat No. Referensi per rekening, serta pencatatan Audit Log."
+        },
+        {
+          "type": "added",
+          "text": "Tombol 'Template Excel' dan modal 'Impor Excel / CSV' (default tab Upload File Excel .xlsx) di halaman Buku Mutasi Bank & Rekonsiliasi."
+        }
+      ]
+    },
+    {
+      "version": "1.16.0",
+      "date": "2026-12-19",
+      "title": "Export Excel (.xlsx) Khusus Role Export (Setoran Bank, Transaksi Donasi & Data Donatur)",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Permission khusus export.excel dan Role baru 'Role Export' (EXPORT_DATA) di RBAC, serta dukungan multi-role checklist pada halaman USER -> User & Mutasi Counter sehingga Role Export dapat ditambahkan ke user mana pun."
+        },
+        {
+          "type": "added",
+          "text": "Endpoint Export Excel (.xlsx) berformat rapi (header Oranye LAZISMU, freeze header, autofilter, format angka Rupiah, baris total & catatan Audit Log) di GET /api/mutations/export.xlsx (Setoran/Mutasi Bank), GET /api/donations/export.xlsx (Transaksi Donasi), dan GET /api/donors/export.xlsx (Data Donatur), seluruhnya mengikuti filter aktif."
+        },
+        {
+          "type": "added",
+          "text": "Tombol 'Export Excel' pada halaman Buku Mutasi Bank & Rekonsiliasi, Transaksi Donasi, dan Data Donatur yang hanya muncul dan dapat diakses oleh user berizin export.excel (Role Export / Super Admin)."
+        }
+      ]
+    },
+    {
+      "version": "1.15.1",
+      "date": "2026-12-19",
+      "title": "Penghapusan Filter Kategori Donatur di Transaksi Donasi",
+      "changes": [
+        {
+          "type": "changed",
+          "text": "Menghapus dropdown filter Kategori Donatur dari panel filter halaman Transaksi Donasi agar tampilan lebih ringkas."
+        }
+      ]
+    },
+    {
+      "version": "1.15.0",
+      "date": "2026-12-19",
+      "title": "Filter Lengkap Transaksi Donasi (Tanggal, Donatur, Jenis Donasi, Akad, Campaign, Rentang Donasi & Kategori)",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Filter lengkap pada GET /api/donations dan GET /api/donations/report.pdf: Rentang Tanggal (dateFrom/dateTo), Donatur/Kwitansi, Jenis Donasi/Kategori Dana (fundCategory), Akad PSAK 109 (fundTypeId), Campaign/Program (campaignId), Kategori Donatur (priorityId), serta Rentang Nominal Donasi (minAmount/maxAmount)."
+        },
+        {
+          "type": "added",
+          "text": "Panel filter terpadu di halaman Transaksi Donasi dengan penyaringan berjenjang (Jenis Donasi -> Akad -> Campaign), tombol Reset, serta sinkronisasi penuh dengan Cetak Laporan PDF."
+        }
+      ]
+    },
+    {
+      "version": "1.14.1",
+      "date": "2026-12-19",
+      "title": "Filter Lengkap Mutasi Bank (Rentang Tanggal, Rekening, Keterangan & Rentang Jumlah)",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Filter Rentang Tanggal (dateFrom/dateTo), Rekening Bank, Keterangan/Referensi, dan Rentang Jumlah (minAmount/maxAmount) pada GET /api/mutations serta panel filter terpadu di Buku Mutasi Bank & Rekonsiliasi (berlaku di Tab Semua Mutasi maupun Tab Suggest Matching Tagging)."
+        }
+      ]
+    },
+    {
+      "version": "1.14.0",
+      "date": "2026-12-19",
+      "title": "Tab Suggest Matching (Tagging) & Match Massal Mutasi Bank",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Endpoint POST /api/mutations/bulk-allocate (izin mutations.reconcile) untuk melakukan Match Massal hingga 200 mutasi bank sekaligus ke donatur & akad terpilih (menghasilkan mutasi MATCHED dan donasi berstatus REQUEST_SETTLE siap diverifikasi Settle oleh Keuangan, lengkap dengan Audit Log)."
+        },
+        {
+          "type": "added",
+          "text": "Tab khusus 'Suggest Matching (Tagging)' di halaman Buku Mutasi Bank & Rekonsiliasi dengan checklist otomatis untuk kecocokan tunggal, dropdown Donatur Saran & Akad default Rekening Bank per baris, tombol Pilih Semua / Pilih Cocok Tunggal / Batal Pilih, serta tombol 'Match Massal (N Mutasi)'."
+        }
+      ]
+    },
+    {
+      "version": "1.13.0",
+      "date": "2026-12-19",
+      "title": "Tagging Mutasi Bank di Data Donatur & Suggest Matching Otomatis",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Kolom bankTagging (donors.bank_tagging) pada Data Donatur (Tambah/Edit Donatur, Profil 360°, Pencarian, dan Impor CSV) untuk menyimpan banyak kata kunci berita transfer dipisah koma."
+        },
+        {
+          "type": "added",
+          "text": "Mesin Suggest Matching otomatis pada GET /api/mutations dan GET /api/mutations/:id/suggestions yang mencocokkan berita transfer / referensi mutasi bank dengan Tagging Donatur, serta mengembalikan defaultFundTypeId dari Rekening Bank terkait."
+        },
+        {
+          "type": "added",
+          "text": "Badge 'Saran Tagging' 1-klik di setiap baris mutasi UNMATCHED/PARTIAL, tombol filter 'Saran Tagging', kotak Suggest Matching di modal Match/Alokasi, serta pengisian otomatis Akad Donasi sesuai Akad default Rekening Bank."
+        }
+      ]
+    },
+    {
+      "version": "1.12.1",
+      "date": "2026-12-19",
+      "title": "Perbaikan Pencarian 'Hamba Allah (Anonim)' di Transaksi Donasi",
+      "changes": [
+        {
+          "type": "fixed",
+          "text": "Kotak pencarian pada Transaksi Donasi (GET /api/donations & report.pdf) kini otomatis mengenali kata kunci 'Hamba Allah' / 'Anonim' sehingga menampilkan transaksi anonim (isAnonymous = true) selain lewat dropdown Tipe Donatur."
+        }
+      ]
+    },
+    {
+      "version": "1.12.0",
+      "date": "2026-12-19",
+      "title": "Aksi Settle Donasi dari Mutasi Bank Berstatus Matched (2-Tahap Pengesahan Keuangan)",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Endpoint POST /api/mutations/:id/settle (izin donations.settle) untuk mengesahkan donasi pada mutasi bank berstatus MATCHED menjadi SETTLE, sekaligus mendukung opsi penetapan ke donatur tertentu apabila donasi masih berstatus Hamba Allah (Anonim)."
+        },
+        {
+          "type": "changed",
+          "text": "Alokasi/matching mutasi bank ke donasi (Match / Alokasi maupun Hamba Allah) kini mengubah status donasi menjadi REQUEST_SETTLE terlebih dahulu, lalu Tim Keuangan melakukan pengesahan eksplisit melalui tombol 'Settle Donasi' pada baris mutasi berstatus MATCHED di Buku Mutasi Bank & Rekonsiliasi."
+        },
+        {
+          "type": "added",
+          "text": "Badge status donasi (NEW, REQ SETTLE, SETTLE) pada setiap alokasi dan modal 'Sahkan & Settle Donasi' di halaman Buku Mutasi Bank & Rekonsiliasi."
+        }
+      ]
+    },
+    {
+      "version": "1.11.1",
+      "date": "2026-12-19",
+      "title": "Pengaturan Teks Pernyataan Hukum & Syariah BSZ pada Kuitansi",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Kolom receiptDisclaimerText di organization_settings serta editor 'Catatan / Pernyataan Hukum & Syariah Kuitansi BSZ' di SISTEM -> Profil & Logo Organisasi agar 3 paragraf pernyataan di kiri bawah kuitansi 1/2 A4 dapat diperbarui langsung dari UI."
+        }
+      ]
+    },
+    {
+      "version": "1.11.0",
+      "date": "2026-12-19",
+      "title": "Template Default Email Kuitansi & Kirim Kuitansi PDF via Email",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Template Default Pengiriman Kuitansi (receiptSubject & receiptBody) di tabel email_settings serta editor variabel di SISTEM -> Pengaturan Email (SMTP)."
+        },
+        {
+          "type": "added",
+          "text": "Endpoint POST /api/email-reports/donations/:id/send-receipt serta tombol 'Email' langsung di halaman Transaksi Donasi dan Profil 360° Donatur untuk mengirim Kuitansi 1/2 A4 (BSZ PDF) ke email donatur."
+        },
+        {
+          "type": "changed",
+          "text": "Ekstraksi generator PDF Kuitansi 1/2 A4 ke modul reusable (donationReceiptPdf.ts) untuk cetak web maupun lampiran email."
+        }
+      ]
+    },
+    {
+      "version": "1.10.0",
+      "date": "2026-12-19",
+      "title": "Email Laporan Donasi Massal (Multi-Filter, Preview PDF, Antrean Background & Pengaturan SMTP)",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Halaman Pengaturan Email (SMTP) & Template Default di menu SISTEM -> Pengaturan Email (SMTP) (tabel email_settings, mendukung Sumopod SMTP, tes koneksi SMTP, kirim email uji coba, jeda kirim anti-spam, serta template subjek/isi bervariabel)."
+        },
+        {
+          "type": "added",
+          "text": "Halaman Email Laporan Donasi Massal di menu Penghimpunan & CRM -> Email Laporan Donasi: filter rentang tanggal, multi-pilih Jenis Donasi (Akad PSAK 109), Cabang, cek/view daftar donatur beserta status validitas email, Preview PDF per donatur, Preview/Edit isi email, Kirim Test Email + PDF, serta pengiriman massal bertahap di background."
+        },
+        {
+          "type": "added",
+          "text": "Tabel email_batches & email_batch_items untuk melacak progress real-time, riwayat pengiriman per donatur, pesan error SMTP, serta fitur Kirim Ulang yang Gagal (Retry Failed)."
+        },
+        {
+          "type": "changed",
+          "text": "Ekstraksi generator PDF Laporan Donasi Donatur ke modul reusable (donorStatementPdf.ts) yang mendukung filter multi-jenis donasi (fundTypeIds) baik untuk preview web maupun lampiran email massal."
+        }
+      ]
+    },
+    {
+      "version": "1.9.1",
+      "date": "2026-12-19",
+      "title": "Perapian Catatan Kaki Kuitansi 1/2 A4",
+      "changes": [
+        {
+          "type": "fixed",
+          "text": "Catatan kaki kuitansi (Metode, Lokasi Counter, Petugas Input, dan Status) otomatis menyesuaikan ukuran font atau memecah menjadi 2 baris rapi agar tidak terpotong di tepi kanan kertas 1/2 A4."
+        }
+      ]
+    },
+    {
+      "version": "1.9.0",
+      "date": "2026-12-19",
+      "title": "Desain Ulang Kuitansi 1/2 A4 (BSZ PDF) Multi-Item & Tanda Tangan Digital Hybrid User/Cabang",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Upload & hapus Tanda Tangan Digital opsional per User (users.signature_url, POST/DELETE /api/users/:id/signature) di menu USER -> User & Mutasi Counter untuk mode Hybrid Kuitansi."
+        },
+        {
+          "type": "added",
+          "text": "Pengaturan teks Legalitas / SK Menteri Agama (organization_settings.legal_decree) di SISTEM -> Profil & Logo Organisasi yang tampil otomatis di panel kiri Kuitansi."
+        },
+        {
+          "type": "changed",
+          "text": "Desain ulang Kuitansi / BSZ PDF (GET /api/donations/:id/receipt.pdf) format 1/2 A4 (A5 Landscape) tema Oranye LAZISMU: panel kiri Logo + SK Kemenag + alamat + 3 pernyataan hukum BSZ (Nishab/Haul, PER-11/PJ/2018, Anti TPPU UU 8/2010), panel kanan identitas lengkap donatur (ID, Nama, Alamat, Email, HP, NPWZ, NPWP), rincian multi-item donasi (Menunaikan & Jumlah), Terbilang otomatis Bahasa Indonesia, serta blok Penerima (TTD Hybrid: TTD User penerima jika tersedia, fallback ke TTD Pimpinan Cabang) dan Penyetor."
+        },
+        {
+          "type": "added",
+          "text": "Tombol cetak Kuitansi PDF langsung per baris riwayat donasi di modal Profil 360° Donatur."
+        }
+      ]
+    },
+    {
+      "version": "1.8.0",
+      "date": "2026-12-19",
+      "title": "Laporan Donasi Donatur per Periode (PDF A4) & Pengaturan Doa / Ucapan Terima Kasih",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Pengaturan Doa/Ayat Laporan Donasi, Sumber Ayat, Ucapan Terima Kasih, Fax, dan Catatan CS di tabel organization_settings serta halaman SISTEM -> Profil & Logo Organisasi."
+        },
+        {
+          "type": "added",
+          "text": "Endpoint PDF Laporan Donasi Donatur per Periode (GET /api/donors/:id/statement.pdf) format A4 Portrait tema Oranye LAZISMU lengkap dengan Logo Organisasi, Rahasia/Pribadi, ID Donatur & NPWZ, Doa/Ayat, Perincian Donasi, Rekapitulasi 6 Kategori (Zakat, Infaq/Shodaqoh, Waqaf, Qurban/Aqiqah, Fidyah/Lain-lain, Grand Total), Ucapan Terima Kasih, dan kotak HEAD OFFICE."
+        },
+        {
+          "type": "added",
+          "text": "Tombol 'Cetak Laporan Donasi (PDF)' langsung di modal Profil 360° Donatur yang otomatis mengikuti filter tanggal, akad, dan program."
+        }
+      ]
+    },
+    {
+      "version": "1.7.2",
+      "date": "2026-12-19",
+      "title": "Filter Tanggal (Default Tahun Berjalan), Akad & Program di Profil 360° Donatur",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Filter rentang tanggal (default 1 Januari tahun berjalan s/d hari ini), Akad PSAK 109, dan Program/Campaign pada endpoint GET /api/donors/:id dan modal Profil 360° Donatur, dilengkapi tombol cepat Tahun Berjalan & Semua Periode."
+        },
+        {
+          "type": "added",
+          "text": "Tampilan ringkasan donasi sesuai filter sekaligus perbandingan akumulasi sepanjang masa (lifetimeSummary) di Profil 360°."
+        }
+      ]
+    },
+    {
+      "version": "1.7.1",
+      "date": "2026-12-19",
+      "title": "Kolom Status Donasi pada Profil 360° Donatur",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Kolom badge Status Donasi (NEW, REQUEST VOID, VOID, REQUEST SETTLE, SETTLE) beserta penandaan visual nominal tercoret untuk transaksi VOID pada tabel riwayat donasi di Profil 360° Donatur."
+        }
+      ]
+    },
+    {
+      "version": "1.7.0",
+      "date": "2026-12-19",
+      "title": "Alur Status Donasi (NEW, REQUEST VOID, VOID, REQUEST SETTLE, SETTLE) & Tim Approval",
+      "changes": [
+        {
+          "type": "added",
+          "text": "State machine 5 status donasi (NEW, REQUEST_VOID, VOID, REQUEST_SETTLE, SETTLE) beserta kolom audit voidReason, voidRequestedBy, voidApprovedBy, dan settledBy di tabel donations."
+        },
+        {
+          "type": "added",
+          "text": "Role baru 'Tim Approval Void' (APPROVAL_TEAM) dan izin granular donations.request_void, donations.approve_void, serta donations.settle."
+        },
+        {
+          "type": "added",
+          "text": "Pills filter status & tombol aksi kontekstual (Req Void, Review Void, Settle) di menu Transaksi Donasi, serta tombol Tolak Batch Setoran Tunai (mengembalikan donasi ke NEW)."
+        },
+        {
+          "type": "changed",
+          "text": "Batch Setoran Tunai otomatis mengubah donasi tunai NEW -> REQUEST_SETTLE dan verifikasi Keuangan mengubahnya menjadi SETTLE; pencocokan Mutasi Bank 100% juga otomatis mengubah donasi non-tunai menjadi SETTLE."
+        },
+        {
+          "type": "changed",
+          "text": "Total penghimpunan Dashboard & Laporan menghitung NEW + REQUEST_SETTLE + SETTLE (mengecualikan VOID), disertai indikator jumlah sudah SETTLE dan notifikasi antrean Approval Void / Request Settle."
+        }
+      ]
+    },
+    {
+      "version": "1.6.1",
+      "date": "2026-12-17",
+      "title": "Filter Rentang Tanggal di Dashboard (Default 1 Jan – Hari Ini)",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Filter rentang tanggal (Dari Tanggal – Sampai Tanggal) pada Dashboard Eksekutif dengan default otomatis 1 Januari tahun berjalan sampai tanggal hari ini, dilengkapi preset cepat Tahun Ini, Bulan Ini, dan Semua Periode."
+        },
+        {
+          "type": "changed",
+          "text": "Grafik tren Dashboard otomatis menyesuaikan menjadi tren Bulanan (Jan–Des) untuk rentang <= 18 bulan atau Tahunan untuk rentang lintas tahun / semua periode."
+        }
+      ]
+    },
+    {
+      "version": "1.6.0",
+      "date": "2026-12-17",
+      "title": "Logo & Profil Organisasi Terpusat + Laporan Donasi PDF Berkop",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Tabel 'organization_settings', endpoint publik /api/branding, serta halaman SISTEM -> Profil & Logo Organisasi untuk upload logo PNG/JPG dan identitas kop organisasi."
+        },
+        {
+          "type": "added",
+          "text": "Endpoint Laporan Donasi PDF (GET /api/donations/report.pdf) dan tombol 'Cetak Laporan PDF' di halaman Transaksi Donasi dengan kop surat Logo Organisasi."
+        },
+        {
+          "type": "changed",
+          "text": "Halaman Login, Sidebar, Header Mobile, dan E-Kwitansi / BSZ PDF otomatis menggunakan Logo & Nama Organisasi yang diupload."
+        }
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "date": "2026-12-17",
+      "title": "Upload Tanda Tangan Pimpinan Cabang & Integrasi Kuitansi Digital PDF",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Kolom headTitle dan signatureUrl pada tabel branches serta endpoint upload/hapus tanda tangan pimpinan cabang (PNG/JPG, maks 2 MB) ke folder uploads/signatures."
+        },
+        {
+          "type": "added",
+          "text": "Kolom Tanda Tangan Pimpinan (preview thumbnail) dan modal Upload TTD pada menu SDM -> Cabang."
+        },
+        {
+          "type": "changed",
+          "text": "Template E-Kwitansi / BSZ PDF otomatis menampilkan blok tanda tangan digital (kota, tanggal, jabatan, gambar tanda tangan, dan nama pimpinan cabang)."
+        }
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "date": "2026-12-17",
+      "title": "Master Direktorat (CRUD) & Kolom Direktorat pada Data Karyawan",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Tabel baru 'directorates' dan relasi 'directorateId' pada tabel 'employees' di MySQL."
+        },
+        {
+          "type": "added",
+          "text": "Menu & halaman CRUD lengkap Direktorat (/sdm/directorates: Lihat, Tambah, Edit, Hapus + proteksi bila masih dipakai karyawan) di grup menu SDM."
+        },
+        {
+          "type": "added",
+          "text": "Kolom dan dropdown pilihan Direktorat pada tabel & form Tambah/Edit Data Karyawan."
+        }
+      ]
+    },
+    {
+      "version": "1.3.1",
+      "date": "2026-12-17",
+      "title": "Pemisahan Counter ke Master Data & Cabang/Divisi/Jabatan ke SDM",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Halaman mandiri Counter / Lokasi Kerja (/masters/counters) di grup MASTER DATA, lengkap dengan Tambah, Edit, filter cabang, dan pengaturan koordinat GPS/radius."
+        },
+        {
+          "type": "added",
+          "text": "Halaman mandiri Cabang (/sdm/branches), Divisi (/sdm/departments), dan Jabatan (/sdm/positions) di grup SDM lengkap dengan Tambah & Edit."
+        },
+        {
+          "type": "changed",
+          "text": "Grup menu CABANG dihapus karena seluruh isinya telah ditata rapi ke dalam MASTER DATA dan SDM."
+        }
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-12-17",
+      "title": "Grup Menu Master Data & 4 Halaman CRUD Mandiri",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Grup menu 'MASTER DATA' dengan 4 halaman terpisah: Akad PSAK 109 (/masters/fund-types), Campaign / Program (/masters/campaigns), Rekening Bank (/masters/bank-accounts), dan Metode Pembayaran (/masters/payment-channels)."
+        },
+        {
+          "type": "added",
+          "text": "Fitur Tambah, Edit, dan Aktif/Nonaktif pada keempat halaman Master Data beserta endpoint PUT di backend."
+        }
+      ]
+    },
+    {
+      "version": "1.2.3",
+      "date": "2026-12-17",
+      "title": "Penataan Grup Menu Sidebar (SDM, Cabang, User)",
+      "changes": [
+        {
+          "type": "changed",
+          "text": "Grup menu 'SDM, Counter & Akses' dipecah menjadi 3 grup tersendiri: 'SDM' (Data Karyawan), 'CABANG' (Cabang & Counter), dan 'USER' (User & Mutasi Counter) agar lebih rapi dan siap ekspansi Fase 2 HR."
+        }
+      ]
+    },
+    {
+      "version": "1.2.2",
+      "date": "2026-12-17",
+      "title": "Pemisahan Menu Pengaturan Role ke Grup SISTEM",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Halaman khusus Pengaturan Role & Hak Akses (/roles) di grup menu SISTEM, dilengkapi fitur tambah Role baru, ubah cakupan wilayah (NATIONAL/BRANCH/COUNTER), dan pengelompokan izin per modul."
+        },
+        {
+          "type": "changed",
+          "text": "Menu 'User & Mutasi Counter' dipisahkan dari pengaturan Role agar lebih fokus pada manajemen akun petugas & rotasi Counter."
+        }
+      ]
+    },
+    {
+      "version": "1.2.1",
+      "date": "2026-12-17",
+      "title": "Checklist Unlimited Login Khusus Karyawan Tetap",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Checklist 'Unlimited Login (Khusus Karyawan Tetap)' pada form Buat & Edit User dengan validasi backend dan frontend (hanya aktif bagi user tertaut Karyawan Tetap berstatus ACTIVE)."
+        },
+        {
+          "type": "changed",
+          "text": "Untuk user non-unlimited (kontrak/lapangan), kolom 'Aktif Sampai Tanggal' menjadi wajib diisi, dan badge 'Unlimited (Karyawan Tetap)' tampil di tabel User."
+        }
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-12-17",
+      "title": "Mutasi Counter di User & Masa Aktif Login Kontrak (Tanggal Mulai–Akhir)",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Kolom masa aktif user (activeFrom & activeUntil) pada tabel users: akun petugas kontrak 1–3 bulan otomatis diblokir login & tokennya bila belum masuk atau sudah melewati masa aktif."
+        },
+        {
+          "type": "added",
+          "text": "Fitur Mutasi Counter & Riwayat Penempatan (user_placements) dipindahkan langsung ke manajemen User, mendukung petugas lapangan kontrak non-karyawan tetap serta opsi perpanjangan masa aktif saat mutasi."
+        },
+        {
+          "type": "changed",
+          "text": "Halaman Data Karyawan (HR) dirapikan fokus pada profil SDM (tambah & edit karyawan) tanpa mutasi counter."
+        }
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-17",
+      "title": "Peningkatan CRM Donatur, Kode Donatur YYYY000001 & Impor CSV",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Generator Kode Donatur otomatis format YYYY000001 (4 digit tahun + 6 digit urutan per tahun) berbasis tabel sequence atomik anti-duplikat (donor_code_sequences)."
+        },
+        {
+          "type": "added",
+          "text": "Fitur Impor CSV Donatur massal (upload file .csv atau paste teks) dengan deteksi duplikat HP dan penomoran YYYY000001 berurutan."
+        },
+        {
+          "type": "added",
+          "text": "Aksi cepat 'Donasi' (input donasi multi-akad langsung + opsi cetak BSZ PDF) dan 'Edit' di setiap baris halaman Data Donatur."
+        },
+        {
+          "type": "added",
+          "text": "Sistem versioning terpusat (version.json, CHANGELOG.md, endpoint /api/version, dan modal Catatan Versi di aplikasi)."
+        },
+        {
+          "type": "changed",
+          "text": "Menu 'Prospek & Follow-up' dipindahkan ke grup menu tersendiri 'DATA PROSPEK' di sidebar."
+        }
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-17",
+      "title": "Rilis Perdana Fase 1 — Migrasi Web Node.js + MySQL (HR-Ready)",
+      "changes": [
+        {
+          "type": "added",
+          "text": "Skema MySQL 8.0 + Prisma ORM & DDL standalone untuk Organisasi, Counter/Lokasi Kerja (siap GPS Fase 2), Karyawan, RBAC, Master PSAK 109, Prospek, Donatur, Donasi Multi-Akad, Mutasi Bank & Rekonsiliasi, Setoran Tunai Kasir, dan Audit Log."
+        },
+        {
+          "type": "added",
+          "text": "Skrip migrasi ETL dari SQL Server db_lazismu ke MySQL db_lazismu_v2 (77.604 prospek, 23.116 donatur, 9.753 donasi senilai Rp 31.544.543.791,73 dengan selisih Rp 0,00, dan 30.062 log interaksi)."
+        },
+        {
+          "type": "added",
+          "text": "Snapshot permanen Cabang & Counter pada transaksi donasi sehingga rotasi/mutasi petugas lapangan tidak mengubah data historis."
+        },
+        {
+          "type": "added",
+          "text": "Alur Buku Mutasi Bank terpisah dari Donasi dengan jembatan alokasi Many-to-Many, penetapan Hamba Allah (Anonim), dan fitur Klaim Donasi Anonim ber-audit log."
+        },
+        {
+          "type": "added",
+          "text": "Generate E-Kwitansi / Bukti Setor Zakat (BSZ) format PDF dan Dashboard Eksekutif real-time."
+        }
+      ]
+    }
+  ]
+}

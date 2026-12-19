@@ -1,0 +1,127 @@
+import React, { useEffect, useState } from 'react';
+import { Plus, Pencil } from 'lucide-react';
+import { api } from '../api/client';
+import { Modal } from '../components/Modal';
+import { useAuth } from '../context/AuthContext';
+
+export function PositionsPage() {
+  const { hasPermission } = useAuth();
+  const [items, setItems] = useState<any[]>([]);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [form, setForm] = useState({ code: '', name: '', isActive: true });
+
+  const load = async () => {
+    const res = await api.get('/organization/positions');
+    setItems(res.data);
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm({ code: '', name: '', isActive: true });
+    setModalOpen(true);
+  };
+
+  const openEdit = (r: any) => {
+    setEditing(r);
+    setForm({ code: r.code, name: r.name, isActive: r.isActive });
+    setModalOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editing) {
+      await api.put(`/organization/positions/${editing.id}`, form);
+    } else {
+      await api.post('/organization/positions', form);
+    }
+    setModalOpen(false);
+    load();
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Master Jabatan</h1>
+          <p className="text-sm text-slate-500">Daftar posisi & jabatan karyawan ({items.length} jabatan)</p>
+        </div>
+        {hasPermission('organization.manage') && (
+          <button
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700"
+          >
+            <Plus className="h-4 w-4" /> Tambah Jabatan
+          </button>
+        )}
+      </div>
+
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="px-4 py-3">Kode</th>
+              <th className="px-4 py-3">Nama Jabatan</th>
+              <th className="px-4 py-3 text-center">Jumlah Karyawan</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {items.map((r) => (
+              <tr key={r.id} className="hover:bg-slate-50">
+                <td className="px-4 py-3 font-mono text-xs">{r.code}</td>
+                <td className="px-4 py-3 font-semibold text-slate-900">{r.name}</td>
+                <td className="px-4 py-3 text-center">{r._count?.employees || 0}</td>
+                <td className="px-4 py-3">
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${r.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
+                    {r.isActive ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </td>
+                <td className="px-4 py-3 text-right">
+                  {hasPermission('organization.manage') && (
+                    <button
+                      onClick={() => openEdit(r)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <Modal open={modalOpen} title={editing ? `Edit Jabatan — ${editing.code}` : 'Tambah Jabatan Baru'} onClose={() => setModalOpen(false)}>
+        <form onSubmit={handleSave} className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Kode Jabatan *</label>
+              <input required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="POS-SPV" className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Nama Jabatan *</label>
+              <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            {editing && (
+              <label className="sm:col-span-2 flex items-center gap-2 text-xs font-medium">
+                <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
+                Aktif
+              </label>
+            )}
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border px-4 py-2 text-sm">Batal</button>
+            <button type="submit" className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Simpan</button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

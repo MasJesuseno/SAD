@@ -1,0 +1,231 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+/* Tampilan HP */
+@media (max-width: 640px) {
+  /* Cegah browser HP memperbesar halaman saat input difokuskan */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Tabel lebar bisa digeser ke samping, tidak memotong halaman */
+  .overflow-x-auto > table,
+  .overflow-auto > table {
+    min-width: 640px;
+  }
+}
+
+/* Ruang aman untuk layar HP dengan home bar / notch bawah */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* =========================================================
+   Mode tampilan paksa (dipilih dari header)
+   data-viewmode="mobile"  -> paksa tata letak HP di layar lebar
+   data-viewmode="desktop" -> paksa tata letak desktop di layar sempit
+   ========================================================= */
+
+/* Mode HP dipaksa di layar lebar: batasi lebar seperti layar HP */
+html[data-viewmode='mobile'] .app-main,
+html[data-viewmode='mobile'] .app-header > div {
+  max-width: 480px;
+  margin-left: auto;
+  margin-right: auto;
+}
+html[data-viewmode='mobile'] .app-bottomnav {
+  max-width: 480px;
+  margin-left: auto;
+  margin-right: auto;
+}
+html[data-viewmode='mobile'] .app-sidebar--closed {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* Mode HP: matikan aturan sm/md/lg/xl agar tampilannya sama seperti layar HP */
+html[data-viewmode='mobile'] .sm\:grid-cols-2,
+html[data-viewmode='mobile'] .sm\:grid-cols-3,
+html[data-viewmode='mobile'] .sm\:grid-cols-4,
+html[data-viewmode='mobile'] .sm\:grid-cols-12,
+html[data-viewmode='mobile'] .md\:grid-cols-2,
+html[data-viewmode='mobile'] .lg\:grid-cols-2,
+html[data-viewmode='mobile'] .lg\:grid-cols-3,
+html[data-viewmode='mobile'] .lg\:grid-cols-4,
+html[data-viewmode='mobile'] .lg\:grid-cols-5,
+html[data-viewmode='mobile'] .lg\:grid-cols-6,
+html[data-viewmode='mobile'] .xl\:grid-cols-4 {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-viewmode='mobile'] .sm\:col-span-1,
+html[data-viewmode='mobile'] .sm\:col-span-2,
+html[data-viewmode='mobile'] .sm\:col-span-3,
+html[data-viewmode='mobile'] .sm\:col-span-4,
+html[data-viewmode='mobile'] .lg\:col-span-2 {
+  grid-column: auto;
+}
+html[data-viewmode='mobile'] .xl\:flex-row {
+  flex-direction: column;
+}
+html[data-viewmode='mobile'] .xl\:items-end {
+  align-items: stretch;
+}
+html[data-viewmode='mobile'] .xl\:justify-between {
+  justify-content: flex-start;
+}
+html[data-viewmode='mobile'] .sm\:inline {
+  display: none;
+}
+html[data-viewmode='mobile'] .sm\:block {
+  display: none;
+}
+html[data-viewmode='mobile'] .sm\:w-56 {
+  width: 100%;
+}
+html[data-viewmode='mobile'] .sm\:items-center {
+  align-items: flex-end;
+}
+html[data-viewmode='mobile'] .sm\:p-4 {
+  padding: 0;
+}
+html[data-viewmode='mobile'] .sm\:px-6 {
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+html[data-viewmode='mobile'] .sm\:py-4 {
+  padding-top: 0.875rem;
+  padding-bottom: 0.875rem;
+}
+html[data-viewmode='mobile'] .sm\:py-5 {
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+html[data-viewmode='mobile'] .sm\:text-lg {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+html[data-viewmode='mobile'] .sm\:rounded-2xl {
+  border-radius: 1rem 1rem 0 0;
+}
+html[data-viewmode='mobile'] .sm\:max-h-\[90vh\] {
+  max-height: 92dvh;
+}
+html[data-viewmode='mobile'] .sm\:hidden {
+  display: block;
+}
+
+/* Mode Desktop: aktifkan aturan sm/md/lg/xl walau layar sempit */
+html[data-viewmode='desktop'] .sm\:grid-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html[data-viewmode='desktop'] .sm\:grid-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+html[data-viewmode='desktop'] .sm\:grid-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+html[data-viewmode='desktop'] .sm\:grid-cols-12 {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+html[data-viewmode='desktop'] .md\:grid-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html[data-viewmode='desktop'] .lg\:grid-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html[data-viewmode='desktop'] .lg\:grid-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+html[data-viewmode='desktop'] .lg\:grid-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+html[data-viewmode='desktop'] .lg\:grid-cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+html[data-viewmode='desktop'] .lg\:grid-cols-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+html[data-viewmode='desktop'] .xl\:grid-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+html[data-viewmode='desktop'] .sm\:col-span-1 {
+  grid-column: span 1 / span 1;
+}
+html[data-viewmode='desktop'] .sm\:col-span-2,
+html[data-viewmode='desktop'] .lg\:col-span-2 {
+  grid-column: span 2 / span 2;
+}
+html[data-viewmode='desktop'] .sm\:col-span-3 {
+  grid-column: span 3 / span 3;
+}
+html[data-viewmode='desktop'] .sm\:col-span-4 {
+  grid-column: span 4 / span 4;
+}
+html[data-viewmode='desktop'] .xl\:flex-row {
+  flex-direction: row;
+}
+html[data-viewmode='desktop'] .xl\:items-end {
+  align-items: flex-end;
+}
+html[data-viewmode='desktop'] .xl\:justify-between {
+  justify-content: space-between;
+}
+html[data-viewmode='desktop'] .sm\:inline {
+  display: inline;
+}
+html[data-viewmode='desktop'] .sm\:block {
+  display: block;
+}
+html[data-viewmode='desktop'] .sm\:hidden {
+  display: none;
+}
+html[data-viewmode='desktop'] .sm\:w-56 {
+  width: 14rem;
+}
+html[data-viewmode='desktop'] .sm\:items-center {
+  align-items: center;
+}
+html[data-viewmode='desktop'] .sm\:p-4 {
+  padding: 1rem;
+}
+html[data-viewmode='desktop'] .sm\:px-6 {
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+}
+html[data-viewmode='desktop'] .sm\:py-4 {
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+html[data-viewmode='desktop'] .sm\:py-5 {
+  padding-top: 1.25rem;
+  padding-bottom: 1.25rem;
+}
+html[data-viewmode='desktop'] .sm\:text-lg {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
+html[data-viewmode='desktop'] .sm\:rounded-2xl {
+  border-radius: 1rem;
+}
+html[data-viewmode='desktop'] .sm\:max-h-\[90vh\] {
+  max-height: 90vh;
+}
+
+/* Mode Desktop di layar sempit: izinkan halaman bergeser ke samping */
+html[data-viewmode='desktop'] body {
+  overflow-x: auto;
+}
+html[data-viewmode='desktop'] .app-main {
+  min-width: 640px;
+}

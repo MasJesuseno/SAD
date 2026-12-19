@@ -1,0 +1,268 @@
+import React, { useEffect, useState } from 'react';
+import { Plus, Shield, Users } from 'lucide-react';
+import { api } from '../api/client';
+import { Modal } from '../components/Modal';
+
+export function RolesPage() {
+  const [roles, setRoles] = useState<any[]>([]);
+  const [permissions, setPermissions] = useState<any[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editRole, setEditRole] = useState<any>(null);
+  const [selectedPerms, setSelectedPerms] = useState<number[]>([]);
+  const [editScope, setEditScope] = useState<string>('BRANCH');
+
+  const [newRoleForm, setNewRoleForm] = useState({
+    code: '',
+    name: '',
+    description: '',
+    scopeLevel: 'BRANCH',
+    permissionIds: [] as number[],
+  });
+
+  const load = async () => {
+    const [r, p] = await Promise.all([api.get('/users/roles'), api.get('/users/permissions')]);
+    setRoles(r.data);
+    setPermissions(p.data);
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const openEditPerms = (role: any) => {
+    setEditRole(role);
+    setEditScope(role.scopeLevel || 'BRANCH');
+    setSelectedPerms(role.rolePermissions.map((rp: any) => rp.permissionId));
+  };
+
+  const handleSavePerms = async () => {
+    if (!editRole) return;
+    await api.put(`/users/roles/${editRole.id}/permissions`, {
+      permissionIds: selectedPerms,
+      scopeLevel: editScope,
+    });
+    setEditRole(null);
+    load();
+  };
+
+  const handleCreateRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await api.post('/users/roles', newRoleForm);
+    setCreateOpen(false);
+    setNewRoleForm({ code: '', name: '', description: '', scopeLevel: 'BRANCH', permissionIds: [] });
+    load();
+  };
+
+  // Group permissions by module for neat display
+  const permsByModule = permissions.reduce<Record<string, any[]>>((acc, p) => {
+    const mod = p.module || 'other';
+    if (!acc[mod]) acc[mod] = [];
+    acc[mod].push(p);
+    return acc;
+  }, {});
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Pengaturan Role & Hak Akses (RBAC)</h1>
+          <p className="text-sm text-slate-500">
+            Atur role pengguna, cakupan wilayah (Nasional / Cabang / Counter), serta izin granular per modul
+          </p>
+        </div>
+        <button
+          onClick={() => setCreateOpen(true)}
+          className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700"
+        >
+          <Plus className="h-4 w-4" /> Tambah Role Baru
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {roles.map((r) => (
+          <div key={r.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
+            <div>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Shield className="h-4.5 w-4.5 text-orange-600" />
+                    <h3 className="font-bold text-slate-900">{r.name}</h3>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                      {r.scopeLevel}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 font-mono text-[11px] text-slate-400">{r.code}</div>
+                  <p className="mt-1.5 text-xs text-slate-500">{r.description || '-'}</p>
+                </div>
+                <button
+                  onClick={() => openEditPerms(r)}
+                  className="shrink-0 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-700"
+                >
+                  Atur Izin ({r.rolePermissions.length})
+                </button>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-1">
+                {r.rolePermissions.slice(0, 10).map((rp: any) => (
+                  <span key={rp.permissionId} className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] text-slate-600">
+                    {rp.permission.code}
+                  </span>
+                ))}
+                {r.rolePermissions.length > 10 && (
+                  <span className="text-[11px] text-slate-400">+{r.rolePermissions.length - 10} izin lainnya</span>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-xs text-slate-500">
+              <Users className="h-3.5 w-3.5" />
+              <span>Digunakan oleh <b>{r._count?.userRoles || 0}</b> akun user</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Modal Tambah Role Baru */}
+      <Modal open={createOpen} title="Tambah Role Baru" onClose={() => setCreateOpen(false)}>
+        <form onSubmit={handleCreateRole} className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Kode Role *</label>
+              <input
+                required
+                value={newRoleForm.code}
+                onChange={(e) => setNewRoleForm({ ...newRoleForm, code: e.target.value.toUpperCase().replace(/\s+/g, '_') })}
+                placeholder="COUNTER_SUPERVISOR"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Nama Role *</label>
+              <input
+                required
+                value={newRoleForm.name}
+                onChange={(e) => setNewRoleForm({ ...newRoleForm, name: e.target.value })}
+                placeholder="Supervisor Counter"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Cakupan Wilayah (Scope)</label>
+              <select
+                value={newRoleForm.scopeLevel}
+                onChange={(e) => setNewRoleForm({ ...newRoleForm, scopeLevel: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value="NATIONAL">NATIONAL (Semua Cabang)</option>
+                <option value="BRANCH">BRANCH (Khusus Cabangnya)</option>
+                <option value="COUNTER">COUNTER (Khusus Counternya)</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Deskripsi</label>
+              <input
+                value={newRoleForm.description}
+                onChange={(e) => setNewRoleForm({ ...newRoleForm, description: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-slate-700">Pilih Hak Akses Awal:</div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 max-h-60 overflow-y-auto rounded-xl border border-slate-200 p-3">
+              {permissions.map((p) => {
+                const checked = newRoleForm.permissionIds.includes(p.id);
+                return (
+                  <label key={p.id} className="flex items-start gap-2 text-xs cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setNewRoleForm((f) => ({
+                          ...f,
+                          permissionIds: checked
+                            ? f.permissionIds.filter((x) => x !== p.id)
+                            : [...f.permissionIds, p.id],
+                        }))
+                      }
+                      className="mt-0.5"
+                    />
+                    <div>
+                      <div className="font-mono font-semibold text-slate-800">{p.code}</div>
+                      <div className="text-slate-500">{p.description}</div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setCreateOpen(false)} className="rounded-xl border px-4 py-2 text-sm">Batal</button>
+            <button type="submit" className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Simpan Role</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal Atur Hak Akses Role */}
+      <Modal
+        open={Boolean(editRole)}
+        title={editRole ? `Atur Hak Akses — ${editRole.name}` : ''}
+        onClose={() => setEditRole(null)}
+        maxWidth="max-w-3xl"
+      >
+        {editRole && (
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">Cakupan Wilayah (Scope Level)</label>
+              <select
+                value={editScope}
+                onChange={(e) => setEditScope(e.target.value)}
+                className="w-full max-w-xs rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value="NATIONAL">NATIONAL (Semua Cabang)</option>
+                <option value="BRANCH">BRANCH (Khusus Cabangnya)</option>
+                <option value="COUNTER">COUNTER (Khusus Counternya)</option>
+              </select>
+            </div>
+
+            <div className="max-h-96 space-y-4 overflow-y-auto pr-1">
+              {Object.entries(permsByModule).map(([mod, list]) => (
+                <div key={mod} className="rounded-xl border border-slate-200 p-3">
+                  <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{mod}</div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {list.map((p) => {
+                      const checked = selectedPerms.includes(p.id);
+                      return (
+                        <label key={p.id} className="flex items-start gap-2 rounded-lg p-1.5 text-xs cursor-pointer hover:bg-slate-50">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setSelectedPerms((prev) => (checked ? prev.filter((x) => x !== p.id) : [...prev, p.id]))
+                            }
+                            className="mt-0.5"
+                          />
+                          <div>
+                            <div className="font-mono font-semibold text-slate-800">{p.code}</div>
+                            <div className="text-slate-500">{p.description}</div>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setEditRole(null)} className="rounded-xl border px-4 py-2 text-sm">Batal</button>
+              <button onClick={handleSavePerms} className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Simpan Perubahan Izin</button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

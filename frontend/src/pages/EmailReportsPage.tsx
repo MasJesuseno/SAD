@@ -1,0 +1,996 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Mail,
+  Search,
+  Send,
+  FileText,
+  CheckCircle2,
+  AlertTriangle,
+  RefreshCw,
+  Eye,
+  Settings,
+  Clock,
+  XCircle,
+  Users,
+} from 'lucide-react';
+import { api } from '../api/client';
+import { Modal } from '../components/Modal';
+import { useAuth } from '../context/AuthContext';
+import { formatDate, formatDateTime, formatNumber, formatRupiah, todayIso } from '../utils/format';
+
+const BATCH_STATUS_BADGE: Record<string, { label: string; cls: string }> = {
+  QUEUED: { label: 'Antrean', cls: 'bg-sky-100 text-sky-800' },
+  RUNNING: { label: 'Sedang Mengirim...', cls: 'bg-amber-100 text-amber-800' },
+  COMPLETED: { label: 'Selesai', cls: 'bg-emerald-100 text-emerald-700' },
+  FAILED: { label: 'Gagal', cls: 'bg-red-100 text-red-700' },
+};
+
+const ITEM_STATUS_BADGE: Record<string, { label: string; cls: string }> = {
+  PENDING: { label: 'Menunggu', cls: 'bg-slate-100 text-slate-600' },
+  SENT: { label: 'Terkirim', cls: 'bg-emerald-100 text-emerald-700' },
+  FAILED: { label: 'Gagal', cls: 'bg-red-100 text-red-700' },
+  SKIPPED: { label: 'Dilewati', cls: 'bg-slate-100 text-slate-500' },
+};
+
+export function EmailReportsPage() {
+  const { hasPermission } = useAuth();
+  const [tab, setTab] = useState<'send' | 'history'>('send');
+
+  const [masters, setMasters] = useState<any>({ branches: [], fundTypes: [] });
+  const [smtpConfig, setSmtpConfig] = useState<any>(null);
+
+  // Filter pencarian
+  const [dateFrom, setDateFrom] = useState(`${new Date().getFullYear()}-01-01`);
+  const [dateTo, setDateTo] = useState(todayIso());
+  const [selectedFundTypeIds, setSelectedFundTypeIds] = useState<number[]>([]);
+  const [branchId, setBranchId] = useState('');
+  const [onlyWithEmail, setOnlyWithEmail] = useState(false);
+
+  // Hasil pencarian & seleksi
+  const [searching, setSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [searchResult, setSearchResult] = useState<any>(null);
+  const [tableFilter, setTableFilter] = useState('');
+  const [selectedDonorIds, setSelectedDonorIds] = useState<Set<number>>(new Set());
+
+  // Custom subjek & body untuk batch ini
+  const [subjectTemplate, setSubjectTemplate] = useState('');
+  const [bodyTemplate, setBodyTemplate] = useState('');
+  const [previewEmailOpen, setPreviewEmailOpen] = useState(false);
+
+  // Test email modal
+  const [testModalOpen, setTestModalOpen] = useState(false);
+  const [testEmailAddr, setTestEmailAddr] = useState('');
+  const [testSampleDonorId, setTestSampleDonorId] = useState('');
+  const [sendingTest, setSendingTest] = useState(false);
+
+  // Active batch progress & history
+  const [sendingBatch, setSendingBatch] = useState(false);
+  const [activeBatch, setActiveBatch] = useState<any>(null);
+  const [batches, setBatches] = useState<any[]>([]);
+  const [detailBatch, setDetailBatch] = useState<any>(null);
+
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+
+  const loadInitial = async () => {
+    const [mRes, sRes, bRes] = await Promise.all([
+      api.get('/masters/all'),
+      api.get('/email-reports/config'),
+      api.get('/email-reports/batches'),
+    ]);
+    setMasters(mRes.data);
+    setSmtpConfig(sRes.data);
+    setSubjectTemplate(sRes.data.defaultSubject || '');
+    setBodyTemplate(sRes.data.defaultBody || '');
+    setBatches(bRes.data);
+
+    const running = bRes.data.find((b: any) => b.status === 'RUNNING' || b.status === 'QUEUED');
+    if (running) setActiveBatch(running);
+  };
+
+  useEffect(() => {
+    loadInitial();
+  }, []);
+
+  // Poll progress saat batch sedang berjalan
+  useEffect(() => {
+    if (!activeBatch || (activeBatch.status !== 'RUNNING' && activeBatch.status !== 'QUEUED')) return;
+    const timer = setInterval(async () => {
+      try {
+        const res = await api.get(`/email-reports/batches/${activeBatch.id}`);
+        setActiveBatch(res.data);
+        if (detailBatch && detailBatch.id === res.data.id) {
+          setDetailBatch(res.data);
+        }
+        if (res.data.status === 'COMPLETED' || res.data.status === 'FAILED') {
+          const bRes = await api.get('/email-reports/batches');
+          setBatches(bRes.data);
+        }
+      } catch {
+        // ignore polling blip
+      }
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [activeBatch, detailBatch]);
+
+  const toggleFundType = (id: number) => {
+    setSelectedFundTypeIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleSearch = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setSearching(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await api.post('/email-reports/search', {
+        dateFrom,
+        dateTo,
+        fundTypeIds: selectedFundTypeIds,
+        branchId: branchId ? Number(branchId) : null,
+        onlyWithEmail,
+      });
+      setSearchResult(res.data);
+      setHasSearched(true);
+      // Otomatis centang semua donatur yang email-nya valid
+      const validIds = new Set<number>(
+        res.data.items.filter((x: any) => x.isEmailValid).map((x: any) => x.donorId)
+      );
+      setSelectedDonorIds(validIds);
+      const firstValid = res.data.items.find((x: any) => x.isEmailValid) || res.data.items[0];
+      if (firstValid) setTestSampleDonorId(String(firstValid.donorId));
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Gagal mencari data donatur');
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const filteredItems = useMemo(() => {
+    if (!searchResult?.items) return [];
+    const q = tableFilter.trim().toLowerCase();
+    if (!q) return searchResult.items;
+    return searchResult.items.filter(
+      (x: any) =>
+        x.donorName.toLowerCase().includes(q) ||
+        x.donorCode.toLowerCase().includes(q) ||
+        (x.email || '').toLowerCase().includes(q)
+    );
+  }, [searchResult, tableFilter]);
+
+  const toggleDonorSelect = (donorId: number) => {
+    setSelectedDonorIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(donorId)) next.delete(donorId);
+      else next.add(donorId);
+      return next;
+    });
+  };
+
+  const selectAllValid = () => {
+    const ids = new Set<number>(
+      filteredItems.filter((x: any) => x.isEmailValid).map((x: any) => x.donorId)
+    );
+    setSelectedDonorIds(ids);
+  };
+
+  const openPreviewPdf = (donorId: number) => {
+    const token = localStorage.getItem('lazismu_token') || '';
+    const params = new URLSearchParams({ token, dateFrom, dateTo });
+    if (selectedFundTypeIds.length > 0) {
+      params.set('fundTypeIds', selectedFundTypeIds.join(','));
+    }
+    window.open(`/api/donors/${donorId}/statement.pdf?${params.toString()}`, '_blank');
+  };
+
+  const handleSendTestWithPdf = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!testEmailAddr.trim()) return;
+    setSendingTest(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await api.post('/email-reports/settings/test-send', {
+        testEmail: testEmailAddr.trim(),
+        donorId: testSampleDonorId ? Number(testSampleDonorId) : undefined,
+        dateFrom,
+        dateTo,
+        fundTypeIds: selectedFundTypeIds,
+        subjectTemplate,
+        bodyTemplate,
+      });
+      setNotice(res.data.message);
+      setTestModalOpen(false);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Gagal mengirim email uji coba');
+    } finally {
+      setSendingTest(false);
+    }
+  };
+
+  const handleSendMass = async () => {
+    if (selectedDonorIds.size === 0) return;
+    if (!smtpConfig?.isConfigured) {
+      setError('SMTP belum dikonfigurasi. Silakan atur dulu di menu SISTEM → Pengaturan Email (SMTP).');
+      return;
+    }
+    if (
+      !confirm(
+        `Kirim Email Laporan Donasi (lampiran PDF) kepada ${selectedDonorIds.size} donatur terpilih untuk periode ${dateFrom} s/d ${dateTo}?`
+      )
+    ) {
+      return;
+    }
+
+    setSendingBatch(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await api.post('/email-reports/batches', {
+        dateFrom,
+        dateTo,
+        fundTypeIds: selectedFundTypeIds,
+        branchId: branchId ? Number(branchId) : null,
+        donorIds: Array.from(selectedDonorIds),
+        subjectTemplate,
+        bodyTemplate,
+      });
+      setActiveBatch(res.data);
+      setNotice(`Pengiriman massal Batch #${res.data.id} (${res.data.totalRecipients} donatur) sedang diproses di background.`);
+      const bRes = await api.get('/email-reports/batches');
+      setBatches(bRes.data);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Gagal memulai pengiriman email massal');
+    } finally {
+      setSendingBatch(false);
+    }
+  };
+
+  const openBatchDetail = async (id: number) => {
+    const res = await api.get(`/email-reports/batches/${id}`);
+    setDetailBatch(res.data);
+  };
+
+  const handleRetryFailed = async (batchId: number) => {
+    setError('');
+    setNotice('');
+    try {
+      const res = await api.post(`/email-reports/batches/${batchId}/retry-failed`);
+      setActiveBatch(res.data.batch);
+      setNotice(res.data.message);
+      const bRes = await api.get('/email-reports/batches');
+      setBatches(bRes.data);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Gagal mengirim ulang email gagal');
+    }
+  };
+
+  const sampleDonor = searchResult?.items?.[0];
+  const renderedPreviewSubject = useMemo(() => {
+    const dName = sampleDonor?.donorName || 'Bapak Ahmad Fauzi';
+    const dCode = sampleDonor?.donorCode || '2026000001';
+    const period = searchResult?.periodLabel || `${dateFrom} s/d ${dateTo}`;
+    const totalStr = formatRupiah(sampleDonor?.totalAmount || 1500000);
+    const trxCount = String(sampleDonor?.donationCount || 3);
+    const orgName = smtpConfig?.fromName || 'LAZISMU';
+    return (subjectTemplate || '')
+      .replace(/\{nama_donatur\}/gi, dName)
+      .replace(/\{kode_donatur\}/gi, dCode)
+      .replace(/\{periode\}/gi, period)
+      .replace(/\{total_donasi\}/gi, totalStr)
+      .replace(/\{jumlah_transaksi\}/gi, trxCount)
+      .replace(/\{nama_organisasi\}/gi, orgName);
+  }, [subjectTemplate, sampleDonor, searchResult, dateFrom, dateTo, smtpConfig]);
+
+  const renderedPreviewBody = useMemo(() => {
+    const dName = sampleDonor?.donorName || 'Bapak Ahmad Fauzi';
+    const dCode = sampleDonor?.donorCode || '2026000001';
+    const period = searchResult?.periodLabel || `${dateFrom} s/d ${dateTo}`;
+    const totalStr = formatRupiah(sampleDonor?.totalAmount || 1500000);
+    const trxCount = String(sampleDonor?.donationCount || 3);
+    const orgName = smtpConfig?.fromName || 'LAZISMU';
+    return (bodyTemplate || '')
+      .replace(/\{nama_donatur\}/gi, dName)
+      .replace(/\{kode_donatur\}/gi, dCode)
+      .replace(/\{periode\}/gi, period)
+      .replace(/\{total_donasi\}/gi, totalStr)
+      .replace(/\{jumlah_transaksi\}/gi, trxCount)
+      .replace(/\{nama_organisasi\}/gi, orgName);
+  }, [bodyTemplate, sampleDonor, searchResult, dateFrom, dateTo, smtpConfig]);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Email Laporan Donasi Massal</h1>
+          <p className="text-sm text-slate-500">
+            Cari donatur berdasarkan rentang tanggal &amp; jenis donasi, cek / preview PDF, lalu kirim laporan donasi ke email masing-masing donatur
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {hasPermission('system.settings') && (
+            <Link
+              to="/settings/email"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Settings className="h-3.5 w-3.5" /> Pengaturan SMTP
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {/* Warning jika SMTP belum disetting */}
+      {smtpConfig && !smtpConfig.isConfigured && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>
+              <b>SMTP belum dikonfigurasi.</b> Anda tetap bisa mencari data &amp; Preview PDF sekarang; silakan isi SMTP Sumopod Anda di menu <b>Pengaturan Email (SMTP)</b> sebelum menekan Kirim Email.
+            </span>
+          </div>
+          {hasPermission('system.settings') && (
+            <Link
+              to="/settings/email"
+              className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700"
+            >
+              Atur SMTP Sekarang
+            </Link>
+          )}
+        </div>
+      )}
+
+      {notice && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
+      {error && (
+        <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Progress Bar Batch Aktif */}
+      {activeBatch && (
+        <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 font-semibold text-orange-950">
+              {activeBatch.status === 'RUNNING' || activeBatch.status === 'QUEUED' ? (
+                <RefreshCw className="h-4 w-4 animate-spin text-orange-600" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              )}
+              <span>
+                Batch #{activeBatch.id} — {activeBatch.fundTypeSummary || 'Semua Jenis Donasi'}
+              </span>
+              <span className={`rounded-full px-2 py-0.5 text-[10px] ${BATCH_STATUS_BADGE[activeBatch.status]?.cls || ''}`}>
+                {BATCH_STATUS_BADGE[activeBatch.status]?.label || activeBatch.status}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-emerald-700 font-semibold">Terkirim: {activeBatch.sentCount}</span>
+              <span className="text-red-600 font-semibold">Gagal: {activeBatch.failedCount}</span>
+              <span className="text-slate-600">Total: {activeBatch.totalRecipients}</span>
+              <button
+                onClick={() => openBatchDetail(activeBatch.id)}
+                className="rounded-lg border border-orange-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-orange-800 hover:bg-orange-100"
+              >
+                Lihat Log
+              </button>
+            </div>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-orange-200/70">
+            <div
+              className="h-full bg-orange-600 transition-all duration-300"
+              style={{
+                width: `${
+                  activeBatch.totalRecipients > 0
+                    ? Math.min(100, Math.round(((activeBatch.sentCount + activeBatch.failedCount) / activeBatch.totalRecipients) * 100))
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex gap-2 border-b border-slate-200">
+        <button
+          onClick={() => setTab('send')}
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+            tab === 'send'
+              ? 'border-orange-600 text-orange-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <Mail className="h-4 w-4" /> Cari &amp; Kirim Laporan Massal
+        </button>
+        <button
+          onClick={() => {
+            setTab('history');
+            api.get('/email-reports/batches').then((r) => setBatches(r.data));
+          }}
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+            tab === 'history'
+              ? 'border-orange-600 text-orange-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <Clock className="h-4 w-4" /> Riwayat &amp; Log Pengiriman ({batches.length})
+        </button>
+      </div>
+
+      {tab === 'send' ? (
+        <div className="space-y-5">
+          {/* Card 1: Filter Pencarian */}
+          <form onSubmit={handleSearch} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Dari Tanggal Donasi *</label>
+                <input
+                  type="date"
+                  required
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Sampai Tanggal *</label>
+                <input
+                  type="date"
+                  required
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Cabang</label>
+                <select
+                  value={branchId}
+                  onChange={(e) => setBranchId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="">Semua Cabang</option>
+                  {masters.branches.map((b: any) => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col justify-end gap-1.5">
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateFrom(`${new Date().getFullYear()}-01-01`);
+                      setDateTo(todayIso());
+                    }}
+                    className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  >
+                    Tahun Berjalan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const d = new Date();
+                      const y = d.getFullYear();
+                      const m = String(d.getMonth() + 1).padStart(2, '0');
+                      setDateFrom(`${y}-${m}-01`);
+                      setDateTo(todayIso());
+                    }}
+                    className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  >
+                    Bulan Ini
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Pilihan Jenis Donasi (Multi-select) */}
+            <div className="space-y-2 border-t border-slate-100 pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-slate-700">
+                  Pilih Jenis Donasi / Akad PSAK 109 yang Akan Dilaporkan:
+                </label>
+                <div className="flex gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFundTypeIds([])}
+                    className={`rounded-lg px-2.5 py-1 font-medium ${
+                      selectedFundTypeIds.length === 0
+                        ? 'bg-orange-600 text-white'
+                        : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    Semua Jenis Donasi
+                  </button>
+                  {selectedFundTypeIds.length > 0 && (
+                    <span className="self-center text-orange-700 font-semibold">
+                      ({selectedFundTypeIds.length} jenis dipilih)
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {masters.fundTypes.map((ft: any) => {
+                  const active = selectedFundTypeIds.includes(ft.id);
+                  return (
+                    <button
+                      key={ft.id}
+                      type="button"
+                      onClick={() => toggleFundType(ft.id)}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                        active
+                          ? 'border-orange-500 bg-orange-100 text-orange-900'
+                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {active ? '✓ ' : ''}
+                      {ft.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={onlyWithEmail}
+                  onChange={(e) => setOnlyWithEmail(e.target.checked)}
+                />
+                Hanya tampilkan donatur yang memiliki alamat email valid
+              </label>
+              <button
+                type="submit"
+                disabled={searching}
+                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              >
+                <Search className="h-4 w-4" />
+                <span>{searching ? 'Mencari Data...' : 'Cari Data Donatur'}</span>
+              </button>
+            </div>
+          </form>
+
+          {/* Card 2: Ringkasan & Tabel Cek View Data */}
+          {hasSearched && searchResult && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                  <div className="text-xs text-slate-500">Total Donatur Ditemukan</div>
+                  <div className="mt-1 text-xl font-bold text-slate-900">{formatNumber(searchResult.summary.totalDonors)}</div>
+                  <div className="text-[11px] text-slate-400">{formatNumber(searchResult.summary.totalDonations)} transaksi aktif</div>
+                </div>
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
+                  <div className="text-xs text-emerald-700">Email Valid (Siap Kirim)</div>
+                  <div className="mt-1 text-xl font-bold text-emerald-900">{formatNumber(searchResult.summary.validEmailCount)}</div>
+                  <div className="text-[11px] text-emerald-700/80">Dipilih: <b>{selectedDonorIds.size}</b> donatur</div>
+                </div>
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+                  <div className="text-xs text-amber-700">Tanpa / Email Invalid</div>
+                  <div className="mt-1 text-xl font-bold text-amber-900">{formatNumber(searchResult.summary.missingEmailCount)}</div>
+                  <div className="text-[11px] text-amber-700/80">Otomatis tidak dicentang</div>
+                </div>
+                <div className="rounded-2xl border border-orange-200 bg-orange-50/60 p-4">
+                  <div className="text-xs text-orange-700">Total Nominal Laporan</div>
+                  <div className="mt-1 text-lg font-bold text-orange-900">{formatRupiah(searchResult.summary.totalAmount)}</div>
+                  <div className="text-[11px] text-orange-700/80">{searchResult.periodLabel}</div>
+                </div>
+              </div>
+
+              {/* Action Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    value={tableFilter}
+                    onChange={(e) => setTableFilter(e.target.value)}
+                    placeholder="Filter nama / kode / email..."
+                    className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs w-56"
+                  />
+                  <button
+                    type="button"
+                    onClick={selectAllValid}
+                    className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Pilih Semua Valid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDonorIds(new Set())}
+                    className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  >
+                    Batal Pilih
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewEmailOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Eye className="h-3.5 w-3.5" /> Preview / Edit Isi Email
+                  </button>
+                  {hasPermission('system.settings') && (
+                    <button
+                      type="button"
+                      disabled={searchResult.items.length === 0}
+                      onClick={() => setTestModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-orange-300 bg-orange-50 px-3.5 py-2 text-xs font-semibold text-orange-800 hover:bg-orange-100 disabled:opacity-40"
+                    >
+                      <Mail className="h-3.5 w-3.5" /> Kirim Test Email + PDF
+                    </button>
+                  )}
+                  {hasPermission('donors.manage') && (
+                    <button
+                      type="button"
+                      disabled={sendingBatch || selectedDonorIds.size === 0}
+                      onClick={handleSendMass}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-orange-700 disabled:opacity-40"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>
+                        {sendingBatch ? 'Memproses...' : `Kirim Email Massal (${selectedDonorIds.size})`}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Tabel View Data Donatur */}
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                      <tr>
+                        <th className="px-4 py-3 w-10 text-center">Pilih</th>
+                        <th className="px-4 py-3">Kode &amp; Nama Donatur</th>
+                        <th className="px-4 py-3">Email Tujuan</th>
+                        <th className="px-4 py-3">Jenis Donasi</th>
+                        <th className="px-4 py-3 text-center">Trx</th>
+                        <th className="px-4 py-3 text-right">Total Donasi</th>
+                        <th className="px-4 py-3">Terakhir Dikirim</th>
+                        <th className="px-4 py-3 text-right">Cek PDF</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {filteredItems.map((row: any) => {
+                        const checked = selectedDonorIds.has(row.donorId);
+                        return (
+                          <tr key={row.donorId} className={`hover:bg-slate-50 ${!row.isEmailValid ? 'bg-slate-50/60' : ''}`}>
+                            <td className="px-4 py-3 text-center">
+                              <input
+                                type="checkbox"
+                                disabled={!row.isEmailValid}
+                                checked={checked}
+                                onChange={() => toggleDonorSelect(row.donorId)}
+                                className="h-4 w-4 accent-orange-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                              />
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="font-semibold text-slate-900">{row.donorName}</div>
+                              <div className="font-mono text-[11px] text-slate-400">
+                                {row.donorCode} • {row.branchName}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              {row.isEmailValid ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-700">
+                                  {row.email}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 font-medium text-red-600">
+                                  <XCircle className="h-3 w-3" /> {row.email ? `Invalid: ${row.email}` : 'Belum ada email'}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 max-w-[200px] truncate text-slate-600" title={row.fundTypes.join(', ')}>
+                              {row.fundTypes.join(', ')}
+                            </td>
+                            <td className="px-4 py-3 text-center font-medium">{row.donationCount}</td>
+                            <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                              {formatRupiah(row.totalAmount)}
+                            </td>
+                            <td className="px-4 py-3 text-slate-500">
+                              {row.lastSentAt ? formatDateTime(row.lastSentAt) : <span className="text-slate-300">Belum pernah</span>}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <button
+                                type="button"
+                                onClick={() => openPreviewPdf(row.donorId)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1 font-semibold text-orange-700 hover:bg-orange-100"
+                              >
+                                <FileText className="h-3.5 w-3.5" /> Preview PDF
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {filteredItems.length === 0 && (
+                        <tr>
+                          <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
+                            <Users className="mx-auto mb-2 h-6 w-6 text-slate-300" />
+                            Tidak ada donatur yang sesuai dengan filter periode &amp; jenis donasi tersebut.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        /* TAB 2: RIWAYAT & LOG PENGIRIMAN */
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Batch &amp; Waktu</th>
+                  <th className="px-4 py-3">Periode Laporan</th>
+                  <th className="px-4 py-3">Jenis Donasi</th>
+                  <th className="px-4 py-3 text-center">Progress</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {batches.map((b) => {
+                  const badge = BATCH_STATUS_BADGE[b.status] || BATCH_STATUS_BADGE.QUEUED;
+                  return (
+                    <tr key={b.id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-slate-900">Batch #{b.id}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {formatDateTime(b.createdAt)} • oleh {b.createdBy?.fullName || b.createdBy?.username || '-'}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {formatDate(b.dateFrom)} s/d {formatDate(b.dateTo)}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600 max-w-[220px] truncate" title={b.fundTypeSummary || ''}>
+                        {b.fundTypeSummary || 'Semua Jenis Donasi'}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <span className="font-semibold text-emerald-700">{b.sentCount}</span>
+                        <span className="text-slate-400"> / {b.totalRecipients}</span>
+                        {b.failedCount > 0 && (
+                          <span className="ml-1.5 rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700">
+                            {b.failedCount} gagal
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`rounded-full px-2.5 py-0.5 font-semibold ${badge.cls}`}>
+                          {badge.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex gap-1.5">
+                          <button
+                            onClick={() => openBatchDetail(b.id)}
+                            className="rounded-lg border border-slate-200 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
+                          >
+                            Detail Log
+                          </button>
+                          {b.failedCount > 0 && b.status !== 'RUNNING' && hasPermission('donors.manage') && (
+                            <button
+                              onClick={() => handleRetryFailed(b.id)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-orange-600 px-2.5 py-1 font-semibold text-white hover:bg-orange-700"
+                            >
+                              <RefreshCw className="h-3 w-3" /> Kirim Ulang Gagal
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {batches.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
+                      Belum ada riwayat pengiriman email laporan donasi massal.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Preview & Edit Template Subjek / Isi Email untuk Batch Ini */}
+      <Modal
+        open={previewEmailOpen}
+        title="Preview & Sesuaikan Subjek / Isi Email"
+        onClose={() => setPreviewEmailOpen(false)}
+        maxWidth="max-w-3xl"
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">Subjek Email</label>
+            <input
+              value={subjectTemplate}
+              onChange={(e) => setSubjectTemplate(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">Isi Email (variabel otomatis terisi per donatur)</label>
+            <textarea
+              rows={6}
+              value={bodyTemplate}
+              onChange={(e) => setBodyTemplate(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs leading-relaxed"
+            />
+          </div>
+
+          <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-4 space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-orange-700">
+              Pratinjau Email (Sampel: {sampleDonor?.donorName || 'Donatur Contoh'})
+            </div>
+            <div className="text-xs font-bold text-slate-900">Subjek: {renderedPreviewSubject}</div>
+            <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs whitespace-pre-line text-slate-700 leading-relaxed">
+              {renderedPreviewBody}
+            </div>
+            <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600">
+              <FileText className="h-3.5 w-3.5 text-orange-600" />
+              Lampiran: <b>Laporan-Donasi-{sampleDonor?.donorCode || '2026000001'}.pdf</b>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setPreviewEmailOpen(false)}
+              className="rounded-xl bg-orange-600 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-700"
+            >
+              Selesai
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Modal Kirim Test Email + Lampiran PDF */}
+      <Modal
+        open={testModalOpen}
+        title="Kirim Test Email + Lampiran PDF Laporan Donasi"
+        onClose={() => setTestModalOpen(false)}
+      >
+        <form onSubmit={handleSendTestWithPdf} className="space-y-4">
+          <p className="text-xs text-slate-500">
+            Kirim 1 contoh email lengkap dengan lampiran PDF Laporan Donasi ke alamat email Anda sendiri untuk mengecek tampilan sebelum dikirim massal ke seluruh donatur.
+          </p>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">Email Tujuan Uji Coba *</label>
+            <input
+              type="email"
+              required
+              value={testEmailAddr}
+              onChange={(e) => setTestEmailAddr(e.target.value)}
+              placeholder="email.anda@domain.com"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">Sampel Data Donatur untuk PDF</label>
+            <select
+              value={testSampleDonorId}
+              onChange={(e) => setTestSampleDonorId(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            >
+              {(searchResult?.items || []).slice(0, 50).map((it: any) => (
+                <option key={it.donorId} value={it.donorId}>
+                  {it.donorCode} — {it.donorName} ({formatRupiah(it.totalAmount)})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setTestModalOpen(false)} className="rounded-xl border px-4 py-2 text-xs">
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={sendingTest}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+            >
+              <Send className="h-3.5 w-3.5" /> {sendingTest ? 'Mengirim...' : 'Kirim Test Sekarang'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal Detail Log Batch */}
+      <Modal
+        open={Boolean(detailBatch)}
+        title={detailBatch ? `Detail Log Pengiriman — Batch #${detailBatch.id}` : ''}
+        onClose={() => setDetailBatch(null)}
+        maxWidth="max-w-4xl"
+      >
+        {detailBatch && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-xs">
+              <div>
+                <b>Periode:</b> {formatDate(detailBatch.dateFrom)} s/d {formatDate(detailBatch.dateTo)} •{' '}
+                <b>Jenis:</b> {detailBatch.fundTypeSummary || 'Semua'}
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-emerald-700 font-semibold">Terkirim: {detailBatch.sentCount}</span>
+                <span className="text-red-600 font-semibold">Gagal: {detailBatch.failedCount}</span>
+                <span>Total: {detailBatch.totalRecipients}</span>
+              </div>
+            </div>
+
+            <div className="max-h-96 overflow-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-500 sticky top-0">
+                  <tr>
+                    <th className="px-3 py-2">Donatur</th>
+                    <th className="px-3 py-2">Email</th>
+                    <th className="px-3 py-2 text-right">Total</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">Keterangan / Error</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(detailBatch.items || []).map((it: any) => {
+                    const st = ITEM_STATUS_BADGE[it.status] || ITEM_STATUS_BADGE.PENDING;
+                    return (
+                      <tr key={it.id}>
+                        <td className="px-3 py-2">
+                          <div className="font-medium text-slate-900">{it.donorName}</div>
+                          <div className="font-mono text-[10px] text-slate-400">{it.donorCode}</div>
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">{it.recipientEmail}</td>
+                        <td className="px-3 py-2 text-right font-medium">{formatRupiah(it.totalAmount)}</td>
+                        <td className="px-3 py-2">
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${st.cls}`}>
+                            {st.label}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-slate-500">
+                          {it.status === 'SENT'
+                            ? `Terkirim ${formatDateTime(it.sentAt)}`
+                            : it.errorMessage || '-'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              {detailBatch.failedCount > 0 && detailBatch.status !== 'RUNNING' && hasPermission('donors.manage') && (
+                <button
+                  onClick={() => handleRetryFailed(detailBatch.id)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-700"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> Kirim Ulang yang Gagal ({detailBatch.failedCount})
+                </button>
+              )}
+              <button
+                onClick={() => setDetailBatch(null)}
+                className="rounded-xl border px-4 py-2 text-xs font-medium text-slate-700"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

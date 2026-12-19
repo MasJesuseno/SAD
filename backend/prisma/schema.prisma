@@ -1,0 +1,1112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// 1. ORGANISASI, COUNTER / LOKASI KERJA & FONDASI HR-READY
+// ============================================================
+
+enum CounterType {
+  OFFICE
+  MALL_BOOTH
+  HOSPITAL
+  MOSQUE
+  MOBILE_PICKUP
+  EVENT
+  OTHER
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  CONTRACT
+  PROBATION
+  INACTIVE
+  RESIGNED
+}
+
+enum ScopeLevel {
+  NATIONAL
+  BRANCH
+  COUNTER
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+}
+
+enum AttendancePermitStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum LeaveType {
+  CUTI
+  IZIN
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model OrganizationSetting {
+  id                 Int      @id @default(1)
+  organizationName   String   @default("LAZISMU") @db.VarChar(150)
+  shortName          String   @default("LAZISMU SAD") @db.VarChar(60)
+  tagline            String?  @default("Memberi Untuk Negeri") @db.VarChar(200)
+  address            String?  @db.VarChar(300)
+  phone              String?  @db.VarChar(60)
+  fax                String?  @db.VarChar(60)
+  email              String?  @db.VarChar(120)
+  website            String?  @db.VarChar(150)
+  logoUrl               String?  @db.VarChar(300)
+  legalDecree           String?  @db.VarChar(250)
+  receiptDisclaimerText String?  @db.Text
+  reportPrayerText      String?  @db.Text
+  reportPrayerSource String?  @db.VarChar(150)
+  reportThankYouText String?  @db.Text
+  reportCsNote       String?  @db.VarChar(300)
+  updatedAt          DateTime @updatedAt
+
+  @@map("organization_settings")
+}
+
+model Branch {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(30)
+  name      String   @db.VarChar(120)
+  address   String?  @db.VarChar(300)
+  city      String?  @db.VarChar(100)
+  province  String?  @db.VarChar(100)
+  phone        String?  @db.VarChar(50)
+  email        String?  @db.VarChar(100)
+  headName     String?  @db.VarChar(100)
+  headTitle    String?  @db.VarChar(100)
+  signatureUrl String?  @db.VarChar(300)
+  areaCode     String?  @db.VarChar(30)
+  // Pengaturan jam kerja & absensi per cabang (format HH:MM)
+  attendanceCheckInDeadline String @default("08:00") @db.VarChar(5)
+  attendanceCheckOutStart   String @default("16:00") @db.VarChar(5)
+  legacyId  Int?     @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  counters              Counter[]
+  currentEmployees      Employee[]             @relation("EmployeeCurrentBranch")
+  currentUsers          User[]                 @relation("UserCurrentBranch")
+  userPlacements        UserPlacement[]
+  bankAccounts          BankAccount[]
+  prospects             Prospect[]
+  donors                Donor[]
+  donations             Donation[]
+  cashDeposits          CashDeposit[]
+  donationConfirmations DonationConfirmation[]
+  attendances           Attendance[]
+  leaveRequests         LeaveRequest[]
+
+  @@map("branches")
+}
+
+model Counter {
+  id           Int         @id @default(autoincrement())
+  branchId     Int
+  code         String      @unique @db.VarChar(40)
+  name         String      @db.VarChar(150)
+  counterType  CounterType @default(OFFICE)
+  address      String?     @db.VarChar(300)
+  latitude     Decimal?    @db.Decimal(10, 7)
+  longitude    Decimal?    @db.Decimal(10, 7)
+  radiusMeters Int         @default(100)
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  branch           Branch           @relation(fields: [branchId], references: [id])
+  currentEmployees Employee[]       @relation("EmployeeCurrentCounter")
+  currentUsers     User[]           @relation("UserCurrentCounter")
+  userPlacements   UserPlacement[]
+  prospects        Prospect[]
+  interactionLogs  InteractionLog[]
+  donations        Donation[]
+  cashDeposits     CashDeposit[]
+
+  @@index([branchId])
+  @@map("counters")
+}
+
+model Directorate {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(30)
+  name      String   @db.VarChar(120)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employees Employee[]
+
+  @@map("directorates")
+}
+
+model Department {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(30)
+  name      String   @db.VarChar(100)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employees Employee[]
+
+  @@map("departments")
+}
+
+model Position {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(30)
+  name      String   @db.VarChar(100)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employees Employee[]
+
+  @@map("positions")
+}
+
+model Level {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(30)
+  name      String   @db.VarChar(100)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employees Employee[]
+
+  @@map("levels")
+}
+
+model Employee {
+  id               Int              @id @default(autoincrement())
+  nip              String           @unique @db.VarChar(30)
+  fullName         String           @db.VarChar(120)
+  currentBranchId  Int
+  currentCounterId Int?
+  directorateId    Int?
+  departmentId     Int?
+  positionId       Int?
+  levelId          Int?
+  managerId        Int?
+  phone            String?          @db.VarChar(40)
+  email            String?          @db.VarChar(120)
+  joinDate         DateTime?        @db.Date
+  endDate          DateTime?        @db.Date
+  employmentStatus EmploymentStatus @default(ACTIVE)
+  photoUrl         String?          @db.VarChar(300)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  currentBranch     Branch           @relation("EmployeeCurrentBranch", fields: [currentBranchId], references: [id])
+  currentCounter    Counter?         @relation("EmployeeCurrentCounter", fields: [currentCounterId], references: [id])
+  directorate       Directorate?     @relation(fields: [directorateId], references: [id])
+  department        Department?      @relation(fields: [departmentId], references: [id])
+  position          Position?        @relation(fields: [positionId], references: [id])
+  level             Level?           @relation(fields: [levelId], references: [id])
+  manager           Employee?        @relation("EmployeeManager", fields: [managerId], references: [id])
+  subordinates      Employee[]       @relation("EmployeeManager")
+  user              User?
+  educations        EmployeeEducation[]
+  families          EmployeeFamily[]
+  assignedProspects Prospect[]       @relation("ProspectAssignedEmployee")
+  interactionLogs   InteractionLog[]
+  fundraisedDonates Donation[]       @relation("DonationFundraiser")
+  cashDeposits      CashDeposit[]    @relation("CashDepositDepositedBy")
+  attendances       Attendance[]
+  leaveRequests     LeaveRequest[]
+
+  @@index([currentBranchId])
+  @@index([currentCounterId])
+  @@index([directorateId])
+  @@index([levelId])
+  @@index([managerId])
+  @@index([employmentStatus])
+  @@map("employees")
+}
+
+model EmployeeEducation {
+  id               Int      @id @default(autoincrement())
+  employeeId       Int
+  jenjang          String   @db.VarChar(30)
+  institution      String   @db.VarChar(150)
+  graduationYear   Int?
+  certificateUrl   String?  @db.VarChar(300)
+  certificateName  String?  @db.VarChar(200)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@map("employee_educations")
+}
+
+model EmployeeFamily {
+  id             Int       @id @default(autoincrement())
+  employeeId     Int
+  fullName       String    @db.VarChar(120)
+  relation       String    @db.VarChar(30)
+  gender         String?   @db.VarChar(10)
+  birthDate      DateTime? @db.Date
+  educationLevel String?   @db.VarChar(40)
+  occupation     String?   @db.VarChar(100)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@map("employee_families")
+}
+
+// ============================================================
+// 2. AUTENTIKASI, PENEMPATAN USER & RBAC
+// ============================================================
+
+model User {
+  id               Int       @id @default(autoincrement())
+  employeeId       Int?      @unique
+  username         String    @unique @db.VarChar(50)
+  fullName         String?   @db.VarChar(120)
+  email            String?   @unique @db.VarChar(120)
+  passwordHash     String    @db.VarChar(255)
+  currentBranchId  Int?
+  currentCounterId Int?
+  activeFrom       DateTime? @db.Date
+  activeUntil      DateTime? @db.Date
+  photoUrl         String?   @db.VarChar(300)
+  signatureUrl     String?   @db.VarChar(300)
+  isActive         Boolean   @default(true)
+  lastLoginAt      DateTime?
+  legacyId         Int?      @unique
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  employee           Employee?                    @relation(fields: [employeeId], references: [id])
+  currentBranch      Branch?                      @relation("UserCurrentBranch", fields: [currentBranchId], references: [id])
+  currentCounter     Counter?                     @relation("UserCurrentCounter", fields: [currentCounterId], references: [id])
+  placements         UserPlacement[]
+  userRoles          UserRole[]
+  createdDonations   Donation[]                   @relation("DonationCreatedBy")
+  claimedDonations   Donation[]                   @relation("DonationClaimedBy")
+  voidReqDonations   Donation[]                   @relation("DonationVoidRequestedBy")
+  voidAppDonations   Donation[]                   @relation("DonationVoidApprovedBy")
+  settledDonations   Donation[]                   @relation("DonationSettledBy")
+  importedMutations  BankMutation[]               @relation("MutationImportedBy")
+  matchedAllocations DonationMutationAllocation[] @relation("AllocationMatchedBy")
+  verifiedDeposits   CashDeposit[]                @relation("CashDepositVerifiedBy")
+  reviewedConfirms   DonationConfirmation[]       @relation("ConfirmationReviewedBy")
+  emailBatches       EmailBatch[]                 @relation("EmailBatchCreatedBy")
+  auditLogs          AuditLog[]
+  reviewedAttendances Attendance[]                 @relation("AttendancePermitReviewedBy")
+  reviewedLeaveRequests LeaveRequest[]              @relation("LeaveRequestReviewedBy")
+
+  @@index([currentBranchId])
+  @@index([currentCounterId])
+  @@index([activeFrom, activeUntil])
+  @@map("users")
+}
+
+// ============================================================
+// 2b. ABSENSI & PERMIT KEHADIRAN KARYAWAN
+// ============================================================
+model Attendance {
+  id                    Int                    @id @default(autoincrement())
+  employeeId            Int
+  branchId              Int
+  date                  DateTime               @db.Date
+  checkInAt             DateTime?
+  checkOutAt            DateTime?
+  checkInMatchPercent   Float?
+  checkOutMatchPercent  Float?
+  status                AttendanceStatus       @default(PRESENT)
+  permitReason          String?                @db.VarChar(500)
+  permitStatus          AttendancePermitStatus @default(NONE)
+  permitReviewedById    Int?
+  permitReviewedAt      DateTime?
+  permitReviewNotes     String?                @db.VarChar(500)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  employee         Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  branch           Branch   @relation(fields: [branchId], references: [id])
+  permitReviewedBy User?    @relation("AttendancePermitReviewedBy", fields: [permitReviewedById], references: [id])
+
+  @@unique([employeeId, date])
+  @@index([branchId, date])
+  @@index([permitStatus])
+  @@map("attendances")
+}
+
+model LeaveRequest {
+  id            Int                @id @default(autoincrement())
+  employeeId    Int
+  branchId      Int
+  type          LeaveType
+  startDate     DateTime           @db.Date
+  endDate       DateTime           @db.Date
+  reason        String             @db.Text
+  documentUrl   String?            @db.VarChar(300)
+  documentName  String?            @db.VarChar(200)
+  status        LeaveRequestStatus @default(PENDING)
+  reviewedById  Int?
+  reviewedAt    DateTime?
+  reviewNotes   String?            @db.VarChar(500)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  branch     Branch   @relation(fields: [branchId], references: [id])
+  reviewedBy User?    @relation("LeaveRequestReviewedBy", fields: [reviewedById], references: [id])
+
+  @@index([branchId, status])
+  @@index([employeeId, startDate])
+  @@map("leave_requests")
+}
+
+model UserPlacement {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  branchId  Int
+  counterId Int?
+  startDate DateTime  @db.Date
+  endDate   DateTime? @db.Date
+  isCurrent Boolean   @default(true)
+  notes     String?   @db.VarChar(300)
+  createdAt DateTime  @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch  Branch   @relation(fields: [branchId], references: [id])
+  counter Counter? @relation(fields: [counterId], references: [id])
+
+  @@index([userId, isCurrent])
+  @@index([branchId, counterId])
+  @@map("user_placements")
+}
+
+model Role {
+  id          Int        @id @default(autoincrement())
+  code        String     @unique @db.VarChar(40)
+  name        String     @db.VarChar(80)
+  description String?    @db.VarChar(250)
+  scopeLevel  ScopeLevel @default(BRANCH)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          Int     @id @default(autoincrement())
+  code        String  @unique @db.VarChar(80)
+  module      String  @db.VarChar(50)
+  description String? @db.VarChar(200)
+
+  rolePermissions RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId Int
+  roleId Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+// ============================================================
+// 3. MASTER DATA PENGHIMPUNAN (PSAK 109 & REKENING)
+// ============================================================
+
+enum PaymentChannelGroup {
+  CASH
+  BANK
+  DIGITAL
+  CROWDFUNDING
+  PAYROLL
+}
+
+model DataSource {
+  id       Int     @id @default(autoincrement())
+  name     String  @unique @db.VarChar(120)
+  legacyId Int?    @unique
+  isActive Boolean @default(true)
+
+  prospects Prospect[]
+  donors    Donor[]
+
+  @@map("data_sources")
+}
+
+model Priority {
+  id         Int     @id @default(autoincrement())
+  code       String  @unique @db.VarChar(20)
+  name       String  @db.VarChar(80)
+  isActive   Boolean @default(true)
+
+  donors Donor[]
+
+  @@map("priorities")
+}
+
+model Occupation {
+  id       Int     @id @default(autoincrement())
+  name     String  @unique @db.VarChar(80)
+  legacyId Int?    @unique
+  isActive Boolean @default(true)
+
+  donors Donor[]
+
+  @@map("occupations")
+}
+
+model Education {
+  id       Int     @id @default(autoincrement())
+  name     String  @unique @db.VarChar(80)
+  legacyId Int?    @unique
+  isActive Boolean @default(true)
+
+  donors Donor[]
+
+  @@map("educations")
+}
+
+model FundType {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(120)
+  category    String   @db.VarChar(40) // ZAKAT, INFAQ, WAKAF, KEMANUSIAAN, QURBAN, CSR, NON_HALAL
+  description String?  @db.VarChar(250)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  campaigns             Campaign[]
+  defaultBankAccounts   BankAccount[]          @relation("BankAccountDefaultFundType")
+  donationItems         DonationItem[]
+  donorCommitments      DonorCommitment[]
+  donationConfirmations DonationConfirmation[]
+
+  @@map("fund_types")
+}
+
+model Campaign {
+  id           Int       @id @default(autoincrement())
+  code         String    @unique @db.VarChar(40)
+  fundTypeId   Int
+  name         String    @db.VarChar(180)
+  targetAmount Decimal?  @db.Decimal(18, 2)
+  startDate    DateTime? @db.Date
+  endDate      DateTime? @db.Date
+  legacyId     Int?      @unique
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  fundType         FundType          @relation(fields: [fundTypeId], references: [id])
+  donationItems    DonationItem[]
+  donorCommitments DonorCommitment[]
+
+  @@index([fundTypeId])
+  @@map("campaigns")
+}
+
+model PaymentChannel {
+  id       Int                 @id @default(autoincrement())
+  code     String              @unique @db.VarChar(40)
+  name     String              @db.VarChar(100)
+  group    PaymentChannelGroup @default(BANK)
+  isActive Boolean             @default(true)
+
+  donations Donation[]
+
+  @@map("payment_channels")
+}
+
+model BankAccount {
+  id                Int      @id @default(autoincrement())
+  branchId          Int
+  bankName          String   @db.VarChar(80)
+  accountNumber     String   @unique @db.VarChar(60)
+  accountHolder     String   @default("LAZISMU") @db.VarChar(150)
+  currency          String   @default("IDR") @db.VarChar(10)
+  defaultFundTypeId Int?
+  legacyViaIds      String?  @db.VarChar(120)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  branch                Branch                 @relation(fields: [branchId], references: [id])
+  defaultFundType       FundType?              @relation("BankAccountDefaultFundType", fields: [defaultFundTypeId], references: [id])
+  donations             Donation[]
+  bankMutations         BankMutation[]
+  cashDeposits          CashDeposit[]
+  donationConfirmations DonationConfirmation[]
+
+  @@index([branchId])
+  @@map("bank_accounts")
+}
+
+// ============================================================
+// 4. CRM: PROSPEK, DONATUR & RIWAYAT INTERAKSI
+// ============================================================
+
+enum ProspectStatus {
+  NEW
+  CONTACTED
+  INTERESTED
+  CONVERTED
+  INVALID
+}
+
+enum DonorType {
+  INDIVIDUAL
+  CORPORATE
+}
+
+enum InteractionChannel {
+  PHONE
+  WHATSAPP
+  VISIT
+  EMAIL
+  EVENT
+}
+
+enum FollowUpStatus {
+  OPEN
+  FOLLOW_UP
+  CLOSED
+}
+
+model Prospect {
+  id                 Int            @id @default(autoincrement())
+  branchId           Int
+  counterId          Int?
+  dataSourceId       Int?
+  assignedEmployeeId Int?
+  name               String         @db.VarChar(150)
+  phone              String?        @db.VarChar(50)
+  phoneNormalized    String?        @db.VarChar(30)
+  telephone          String?        @db.VarChar(50)
+  email              String?        @db.VarChar(150)
+  address            String?        @db.VarChar(400)
+  city               String?        @db.VarChar(100)
+  postalCode         String?        @db.VarChar(15)
+  status             ProspectStatus @default(NEW)
+  notes              String?        @db.VarChar(300)
+  legacyId           Int?           @unique
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  branch           Branch           @relation(fields: [branchId], references: [id])
+  counter          Counter?         @relation(fields: [counterId], references: [id])
+  dataSource       DataSource?      @relation(fields: [dataSourceId], references: [id])
+  assignedEmployee Employee?        @relation("ProspectAssignedEmployee", fields: [assignedEmployeeId], references: [id])
+  convertedDonor   Donor?
+  interactionLogs  InteractionLog[]
+
+  @@index([branchId, status])
+  @@index([phoneNormalized])
+  @@index([name])
+  @@map("prospects")
+}
+
+model DonorCodeSequence {
+  year       Int @id
+  lastNumber Int @default(0)
+
+  @@map("donor_code_sequences")
+}
+
+model Donor {
+  id                  Int       @id @default(autoincrement())
+  donorCode           String    @unique @db.VarChar(30)
+  prospectId          Int?      @unique
+  branchId            Int
+  dataSourceId        Int?
+  priorityId          Int?
+  occupationId        Int?
+  educationId         Int?
+  donorType           DonorType @default(INDIVIDUAL)
+  name                String    @db.VarChar(150)
+  publicationName     String?   @db.VarChar(150)
+  gender              String?   @db.VarChar(10)
+  birthPlace          String?   @db.VarChar(80)
+  birthDate           DateTime? @db.Date
+  phone               String?   @db.VarChar(50)
+  phoneNormalized     String?   @db.VarChar(30)
+  secondaryPhone      String?   @db.VarChar(50)
+  email               String?   @db.VarChar(200)
+  homeAddress         String?   @db.VarChar(400)
+  homeCity            String?   @db.VarChar(100)
+  homeProvince        String?   @db.VarChar(100)
+  homePostalCode      String?   @db.VarChar(15)
+  country             String    @default("Indonesia") @db.VarChar(100)
+  officeAddress       String?   @db.VarChar(400)
+  officeCity          String?   @db.VarChar(100)
+  officeProvince      String?   @db.VarChar(100)
+  npwz                String?   @db.VarChar(60)
+  npwp                String?   @db.VarChar(60)
+  bankName            String?   @db.VarChar(80)
+  bankAccountNumber   String?   @db.VarChar(100)
+  bankTagging         String?   @db.VarChar(300) // Kata kunci mutasi bank (dipisah koma) untuk Suggest Matching
+  reportViaEmail      Boolean   @default(false)
+  reportViaPrint      Boolean   @default(true)
+  legacyKdCc          String?   @db.VarChar(30)
+  legacyId            Int?      @unique
+  isActive            Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  prospect              Prospect?              @relation(fields: [prospectId], references: [id])
+  branch                Branch                 @relation(fields: [branchId], references: [id])
+  dataSource            DataSource?            @relation(fields: [dataSourceId], references: [id])
+  priority              Priority?              @relation(fields: [priorityId], references: [id])
+  occupation            Occupation?            @relation(fields: [occupationId], references: [id])
+  education             Education?             @relation(fields: [educationId], references: [id])
+  interactionLogs       InteractionLog[]
+  donations             Donation[]
+  commitments           DonorCommitment[]
+  donationConfirmations DonationConfirmation[]
+  emailBatchItems       EmailBatchItem[]
+
+  @@index([branchId])
+  @@index([phoneNormalized])
+  @@index([name])
+  @@index([legacyKdCc])
+  @@map("donors")
+}
+
+model InteractionLog {
+  id             Int                @id @default(autoincrement())
+  prospectId     Int?
+  donorId        Int?
+  employeeId     Int?
+  counterId      Int? // Snapshot counter petugas saat follow-up
+  channel        InteractionChannel @default(PHONE)
+  interactionAt  DateTime           @default(now())
+  activity       String?            @db.VarChar(300)
+  result         String?            @db.VarChar(300)
+  callStatus     String?            @db.VarChar(50)
+  followUpStatus FollowUpStatus     @default(FOLLOW_UP)
+  nextFollowUpAt DateTime?
+  legacyOfficer  String?            @db.VarChar(60)
+  legacyId       String?            @db.VarChar(40)
+  createdAt      DateTime           @default(now())
+
+  prospect Prospect? @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  donor    Donor?    @relation(fields: [donorId], references: [id], onDelete: Cascade)
+  employee Employee? @relation(fields: [employeeId], references: [id])
+  counter  Counter?  @relation(fields: [counterId], references: [id])
+
+  @@index([prospectId, interactionAt])
+  @@index([donorId, interactionAt])
+  @@index([employeeId])
+  @@map("interaction_logs")
+}
+
+model DonorCommitment {
+  id         Int      @id @default(autoincrement())
+  donorId    Int
+  fundTypeId Int
+  campaignId Int?
+  amount     Decimal  @default(0) @db.Decimal(18, 2)
+  billingDay Int      @default(1) // 1..28
+  frequency  String   @default("MONTHLY") @db.VarChar(20)
+  notes      String?  @db.VarChar(250)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  donor    Donor     @relation(fields: [donorId], references: [id], onDelete: Cascade)
+  fundType FundType  @relation(fields: [fundTypeId], references: [id])
+  campaign Campaign? @relation(fields: [campaignId], references: [id])
+
+  @@index([donorId])
+  @@map("donor_commitments")
+}
+
+// ============================================================
+// 5. DONASI, MUTASI BANK, REKONSILIASI & SETORAN TUNAI
+// ============================================================
+
+enum DonationStatus {
+  NEW
+  REQUEST_VOID
+  VOID
+  REQUEST_SETTLE
+  SETTLE
+}
+
+enum MutationClassification {
+  UNCLASSIFIED
+  DONATION
+  CASH_DEPOSIT
+  INTERNAL_TRANSFER
+  OTHER_INCOME
+}
+
+enum ReconciliationStatus {
+  UNMATCHED
+  PARTIAL
+  MATCHED
+  IGNORED
+}
+
+enum CashDepositStatus {
+  SUBMITTED
+  VERIFIED
+  REJECTED
+}
+
+enum ConfirmationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Donation {
+  id               Int            @id @default(autoincrement())
+  receiptNumber    String         @unique @db.VarChar(40)
+  branchId         Int            // Snapshot cabang saat transaksi
+  counterId        Int?           // Snapshot counter saat transaksi (tidak berubah saat mutasi petugas)
+  fundraiserId     Int?           // Petugas / fundraiser yang menghimpun
+  donorId          Int?           // Nullable bila isAnonymous = true (Hamba Allah)
+  isAnonymous      Boolean        @default(false)
+  donationDate     DateTime
+  totalAmount      Decimal        @db.Decimal(18, 2)
+  uniqueCode       Int?
+  paymentChannelId Int
+  bankAccountId    Int?
+  proofNumber      String?        @db.VarChar(120)
+  voucherNumber    String?        @db.VarChar(60)
+  notes            String?        @db.VarChar(300)
+  isPublished       Boolean        @default(false)
+  status            DonationStatus @default(NEW)
+  createdById       Int?
+  voidReason        String?        @db.VarChar(300)
+  voidRequestedById Int?
+  voidRequestedAt   DateTime?
+  voidApprovedById  Int?
+  voidApprovedAt    DateTime?
+  settledById       Int?
+  settledAt         DateTime?
+  claimedAt         DateTime?
+  claimedById       Int?
+  claimNotes        String?        @db.VarChar(300)
+  legacyTrxCode     String?        @db.VarChar(40)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  branch              Branch                       @relation(fields: [branchId], references: [id])
+  counter             Counter?                     @relation(fields: [counterId], references: [id])
+  fundraiser          Employee?                    @relation("DonationFundraiser", fields: [fundraiserId], references: [id])
+  donor               Donor?                       @relation(fields: [donorId], references: [id])
+  paymentChannel      PaymentChannel               @relation(fields: [paymentChannelId], references: [id])
+  bankAccount         BankAccount?                 @relation(fields: [bankAccountId], references: [id])
+  createdBy           User?                        @relation("DonationCreatedBy", fields: [createdById], references: [id])
+  claimedBy           User?                        @relation("DonationClaimedBy", fields: [claimedById], references: [id])
+  voidRequestedBy     User?                        @relation("DonationVoidRequestedBy", fields: [voidRequestedById], references: [id])
+  voidApprovedBy      User?                        @relation("DonationVoidApprovedBy", fields: [voidApprovedById], references: [id])
+  settledBy           User?                        @relation("DonationSettledBy", fields: [settledById], references: [id])
+  items               DonationItem[]
+  mutationAllocations DonationMutationAllocation[]
+  cashDepositItem     CashDepositItem?
+  confirmation        DonationConfirmation?
+
+  @@index([branchId, donationDate])
+  @@index([counterId, donationDate])
+  @@index([donorId, donationDate])
+  @@index([fundraiserId])
+  @@index([isAnonymous])
+  @@index([status])
+  @@index([donationDate])
+  @@map("donations")
+}
+
+model DonationItem {
+  id         Int     @id @default(autoincrement())
+  donationId Int
+  fundTypeId Int
+  campaignId Int?
+  amount     Decimal @db.Decimal(18, 2)
+  notes      String? @db.VarChar(250)
+
+  donation Donation  @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  fundType FundType  @relation(fields: [fundTypeId], references: [id])
+  campaign Campaign? @relation(fields: [campaignId], references: [id])
+
+  @@index([donationId])
+  @@index([fundTypeId])
+  @@index([campaignId])
+  @@map("donation_items")
+}
+
+model BankMutation {
+  id                   Int                    @id @default(autoincrement())
+  bankAccountId        Int
+  mutationDate         DateTime
+  amount               Decimal                @db.Decimal(18, 2)
+  allocatedAmount      Decimal                @default(0) @db.Decimal(18, 2)
+  description          String                 @db.VarChar(400)
+  referenceNo          String?                @db.VarChar(100)
+  batchCode            String?                @db.VarChar(50)
+  classification       MutationClassification @default(UNCLASSIFIED)
+  reconciliationStatus ReconciliationStatus   @default(UNMATCHED)
+  notes                String?                @db.VarChar(300)
+  importedById         Int?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+
+  bankAccount BankAccount                  @relation(fields: [bankAccountId], references: [id])
+  importedBy  User?                        @relation("MutationImportedBy", fields: [importedById], references: [id])
+  allocations DonationMutationAllocation[]
+  cashDeposit CashDeposit?
+
+  @@index([bankAccountId, mutationDate])
+  @@index([reconciliationStatus])
+  @@index([classification])
+  @@map("bank_mutations")
+}
+
+model DonationMutationAllocation {
+  id              Int      @id @default(autoincrement())
+  bankMutationId  Int
+  donationId      Int
+  allocatedAmount Decimal  @db.Decimal(18, 2)
+  matchedById     Int?
+  matchedAt       DateTime @default(now())
+  notes           String?  @db.VarChar(250)
+
+  bankMutation BankMutation @relation(fields: [bankMutationId], references: [id], onDelete: Cascade)
+  donation     Donation     @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  matchedBy    User?        @relation("AllocationMatchedBy", fields: [matchedById], references: [id])
+
+  @@unique([bankMutationId, donationId])
+  @@index([donationId])
+  @@map("donation_mutation_allocations")
+}
+
+model CashDeposit {
+  id             Int               @id @default(autoincrement())
+  depositNumber  String            @unique @db.VarChar(40)
+  branchId       Int               // Snapshot cabang saat setoran
+  counterId      Int?              // Snapshot counter asal uang tunai
+  depositedById  Int?              // Karyawan / kasir penyetor
+  bankAccountId  Int
+  bankMutationId Int?              @unique // Dicocokkan dengan 1 baris mutasi bank bertipe CASH_DEPOSIT
+  depositDate    DateTime
+  totalAmount    Decimal           @db.Decimal(18, 2)
+  slipFileUrl    String?           @db.VarChar(300)
+  status          CashDepositStatus @default(SUBMITTED)
+  verifiedById    Int?
+  verifiedAt      DateTime?
+  rejectionReason String?           @db.VarChar(300)
+  notes           String?           @db.VarChar(300)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  branch       Branch            @relation(fields: [branchId], references: [id])
+  counter      Counter?          @relation(fields: [counterId], references: [id])
+  depositedBy  Employee?         @relation("CashDepositDepositedBy", fields: [depositedById], references: [id])
+  bankAccount  BankAccount       @relation(fields: [bankAccountId], references: [id])
+  bankMutation BankMutation?     @relation(fields: [bankMutationId], references: [id])
+  verifiedBy   User?             @relation("CashDepositVerifiedBy", fields: [verifiedById], references: [id])
+  items        CashDepositItem[]
+
+  @@index([branchId, depositDate])
+  @@index([counterId])
+  @@index([status])
+  @@map("cash_deposits")
+}
+
+model CashDepositItem {
+  id            Int @id @default(autoincrement())
+  cashDepositId Int
+  donationId    Int @unique // 1 donasi tunai hanya boleh disetor 1 kali
+
+  cashDeposit CashDeposit @relation(fields: [cashDepositId], references: [id], onDelete: Cascade)
+  donation    Donation    @relation(fields: [donationId], references: [id])
+
+  @@index([cashDepositId])
+  @@map("cash_deposit_items")
+}
+
+model DonationConfirmation {
+  id               Int                @id @default(autoincrement())
+  confirmationCode String             @unique @db.VarChar(40)
+  branchId         Int
+  donorId          Int?
+  donorName        String             @db.VarChar(150)
+  phone            String?            @db.VarChar(40)
+  email            String?            @db.VarChar(120)
+  transferDate     DateTime
+  amount           Decimal            @db.Decimal(18, 2)
+  fundTypeId       Int?
+  bankAccountId    Int?
+  proofFileUrl     String?            @db.VarChar(300)
+  notes            String?            @db.VarChar(300)
+  status           ConfirmationStatus @default(PENDING)
+  linkedDonationId Int?               @unique
+  reviewedById     Int?
+  reviewedAt       DateTime?
+  createdAt        DateTime           @default(now())
+
+  branch         Branch       @relation(fields: [branchId], references: [id])
+  donor          Donor?       @relation(fields: [donorId], references: [id])
+  fundType       FundType?    @relation(fields: [fundTypeId], references: [id])
+  bankAccount    BankAccount? @relation(fields: [bankAccountId], references: [id])
+  linkedDonation Donation?    @relation(fields: [linkedDonationId], references: [id])
+  reviewedBy     User?        @relation("ConfirmationReviewedBy", fields: [reviewedById], references: [id])
+
+  @@index([branchId, status])
+  @@map("donation_confirmations")
+}
+
+// ============================================================
+// 6. AUDIT LOG
+// ============================================================
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int?
+  action     String   @db.VarChar(60)
+  entityType String   @db.VarChar(60)
+  entityId   String?  @db.VarChar(60)
+  summary    String   @db.VarChar(300)
+  oldValues  Json?
+  newValues  Json?
+  ipAddress  String?  @db.VarChar(60)
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================================
+// 7. PENGATURAN SMTP & EMAIL LAPORAN DONASI MASSAL
+// ============================================================
+
+enum EmailBatchStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum EmailItemStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+model EmailSetting {
+  id             Int      @id @default(1)
+  smtpHost       String?  @db.VarChar(150)
+  smtpPort       Int      @default(587)
+  smtpSecure     Boolean  @default(false)
+  smtpUser       String?  @db.VarChar(150)
+  smtpPass       String?  @db.VarChar(255)
+  fromName       String   @default("LAZISMU") @db.VarChar(120)
+  fromEmail      String?  @db.VarChar(150)
+  replyTo        String?  @db.VarChar(150)
+  delayMs        Int      @default(1000)
+  defaultSubject String   @default("Laporan Donasi Periode {periode} - {nama_organisasi}") @db.VarChar(250)
+  defaultBody    String?  @db.Text
+  receiptSubject String   @default("Kuitansi Donasi #{no_kuitansi} - {nama_organisasi}") @db.VarChar(250)
+  receiptBody    String?  @db.Text
+  updatedAt      DateTime @updatedAt
+
+  @@map("email_settings")
+}
+
+model EmailBatch {
+  id              Int              @id @default(autoincrement())
+  dateFrom        DateTime         @db.Date
+  dateTo          DateTime         @db.Date
+  fundTypeIdsJson String?          @db.Text
+  fundTypeSummary String?          @db.VarChar(300)
+  branchId        Int?
+  subjectTemplate String           @db.VarChar(250)
+  bodyTemplate    String           @db.Text
+  status          EmailBatchStatus @default(QUEUED)
+  totalRecipients Int              @default(0)
+  sentCount       Int              @default(0)
+  failedCount     Int              @default(0)
+  createdById     Int?
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  createdAt       DateTime         @default(now())
+
+  createdBy User?            @relation("EmailBatchCreatedBy", fields: [createdById], references: [id])
+  items     EmailBatchItem[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("email_batches")
+}
+
+model EmailBatchItem {
+  id             Int             @id @default(autoincrement())
+  batchId        Int
+  donorId        Int
+  donorCode      String          @db.VarChar(30)
+  donorName      String          @db.VarChar(150)
+  recipientEmail String          @db.VarChar(200)
+  donationCount  Int             @default(0)
+  totalAmount    Decimal         @default(0) @db.Decimal(18, 2)
+  status         EmailItemStatus @default(PENDING)
+  errorMessage   String?         @db.VarChar(500)
+  messageId      String?         @db.VarChar(200)
+  sentAt         DateTime?
+  createdAt      DateTime        @default(now())
+
+  batch EmailBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  donor Donor      @relation(fields: [donorId], references: [id])
+
+  @@index([batchId, status])
+  @@index([donorId])
+  @@map("email_batch_items")
+}

@@ -1,0 +1,37 @@
+# LAZISMU SAD — Sistem Manajemen Donasi, CRM & HR-Ready (Fase 1)
+
+Migrasi sistem desktop Visual Basic + SQL Server (`db_lazismu`) menjadi aplikasi web modern berbasis **Node.js (Express + TypeScript + Prisma) + MySQL 8.0 + React (Vite + Tailwind CSS)**.
+
+## Struktur Proyek
+
+- `backend/` — REST API Express + TypeScript + Prisma ORM
+  - `prisma/schema.prisma` — Skema MySQL Fase 1 (HR-Ready + Snapshot Counter + Rekonsiliasi Mutasi Bank)
+  - `sql/ddl_phase1_mysql.sql` — Skrip DDL MySQL standalone siap eksekusi
+  - `prisma/seed.ts` — Seed Role, Permission (RBAC), Master Akad PSAK 109, Cabang, Counter & Super Admin default
+  - `scripts/migrate-from-mssql.ts` — Skrip migrasi ETL dari SQL Server `db_lazismu` → MySQL `db_lazismu_v2` + laporan rekonsiliasi otomatis
+- `frontend/` — Aplikasi Web React + Vite + Tailwind CSS + Recharts
+
+## Cara Menjalankan di Lokal
+
+### 1. Backend API (Port 4000)
+```powershell
+cd d:\SAD\backend
+npm run dev
+```
+
+### 2. Frontend Web (Port 5173)
+```powershell
+cd d:\SAD\frontend
+npm run dev
+```
+
+Buka browser ke `http://localhost:5173` dan login dengan akun default:
+- **Username**: `admin`
+- **Password**: `admin123`
+- *(Akun migrasi dari `tb_user` lama aktif dengan password default `lazismu2026`)*
+
+## Perintah Penting Backend
+- `npm run prisma:push` — Sinkronisasi skema Prisma ke MySQL
+- `npm run seed` — Isi ulang master & RBAC bawaan
+- `npm run migrate:mssql` — Jalankan migrasi ETL dari SQL Server `db_lazismu`
+- `npm run build` — Kompilasi TypeScript production
