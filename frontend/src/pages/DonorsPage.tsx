@@ -251,9 +251,9 @@ export function DonorsPage() {
     });
     setDonateDonor(null);
     load(page, search);
-    if (confirm(`Donasi berhasil disimpan (${res.data.receiptNumber}). Cetak E-Kwitansi / BSZ PDF sekarang?`)) {
-      const token = localStorage.getItem('lazismu_token') || '';
-      window.open(`/api/donations/${res.data.id}/receipt.pdf?token=${encodeURIComponent(token)}`, '_blank');
+    if (confirm(`Donasi berhasil disimpan (${res.data.receiptNumber}). Cetak Kuitansi Thermal sekarang?`)) {
+      setThermalTarget(res.data);
+      setThermalWidth('80');
     }
   };
 

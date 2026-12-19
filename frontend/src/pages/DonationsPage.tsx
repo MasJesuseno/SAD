@@ -205,7 +205,7 @@ export function DonationsPage() {
       alert('Pilih donatur terlebih dahulu atau centang Hamba Allah (Anonim).');
       return;
     }
-    await api.post('/donations', {
+    const res = await api.post('/donations', {
       donorId: form.isAnonymous ? null : selectedDonor?.id,
       isAnonymous: form.isAnonymous,
       donationDate: form.donationDate,
@@ -227,6 +227,10 @@ export function DonationsPage() {
     setDonorQuery('');
     setLineItems([{ fundTypeId: masters.fundTypes?.[0]?.id?.toString() || '', campaignId: '', amount: '', notes: '' }]);
     load(1);
+    if (confirm(`Donasi berhasil disimpan (${res.data.receiptNumber}). Cetak Kuitansi Thermal sekarang?`)) {
+      setThermalTarget(res.data);
+      setThermalWidth('80');
+    }
   };
 
   const handleRequestVoid = async (e: React.FormEvent) => {
