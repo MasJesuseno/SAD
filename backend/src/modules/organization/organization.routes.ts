@@ -7,14 +7,15 @@ import { CounterType } from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import { authenticate, requirePermission } from '../../middleware/auth';
 import { recordAudit } from '../../middleware/audit';
+import { ensureUploadDir } from '../../utils/uploadDirs';
 
 const router = Router();
 router.use(authenticate);
 
 const signaturesDir = path.resolve(__dirname, '../../../uploads/signatures');
-fs.mkdirSync(signaturesDir, { recursive: true });
+ensureUploadDir(signaturesDir);
 const brandingDir = path.resolve(__dirname, '../../../uploads/branding');
-fs.mkdirSync(brandingDir, { recursive: true });
+ensureUploadDir(brandingDir);
 
 const logoUpload = multer({
   storage: multer.diskStorage({

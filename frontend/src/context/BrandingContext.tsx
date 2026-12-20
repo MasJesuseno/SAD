@@ -44,6 +44,16 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
       if (res.data) {
         setBranding(res.data);
         document.title = `${res.data.shortName || res.data.organizationName} — Sistem Manajemen Donasi`;
+        // Set favicon tab browser mengikuti logo organisasi yang diupload
+        if (res.data.logoUrl) {
+          let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
+          if (!link) {
+            link = document.createElement('link');
+            link.rel = 'icon';
+            document.head.appendChild(link);
+          }
+          link.href = res.data.logoUrl;
+        }
       }
     } catch {
       // Keep default branding if offline

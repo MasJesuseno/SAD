@@ -7,6 +7,7 @@ import morgan from 'morgan';
 import { env } from './config/env';
 import { prisma } from './config/prisma';
 import { errorHandler } from './middleware/errorHandler';
+import { ensureUploadDir } from './utils/uploadDirs';
 import authRoutes from './modules/auth/auth.routes';
 import organizationRoutes from './modules/organization/organization.routes';
 import employeesRoutes from './modules/employees/employees.routes';
@@ -28,7 +29,9 @@ app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({ origin: env.corsOrigin, credentials: true }));
 app.use(morgan('dev'));
 app.use(express.json({ limit: '10mb' }));
-app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
+const uploadsRoot = path.resolve(__dirname, '../uploads');
+ensureUploadDir(uploadsRoot);
+app.use('/uploads', express.static(uploadsRoot));
 
 function readVersionInfo() {
   try {

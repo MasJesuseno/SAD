@@ -8,12 +8,13 @@ import { EmploymentStatus, Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import { authenticate, getBranchFilter, requirePermission } from '../../middleware/auth';
 import { recordAudit } from '../../middleware/audit';
+import { ensureUploadDir } from '../../utils/uploadDirs';
 
 const router = Router();
 router.use(authenticate);
 
 const employeePhotosDir = path.resolve(__dirname, '../../../uploads/employee-photos');
-fs.mkdirSync(employeePhotosDir, { recursive: true });
+ensureUploadDir(employeePhotosDir);
 
 const employeePhotoUpload = multer({
   storage: multer.diskStorage({

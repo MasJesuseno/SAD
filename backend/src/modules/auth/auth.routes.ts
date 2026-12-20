@@ -10,11 +10,12 @@ import { prisma } from '../../config/prisma';
 import { env } from '../../config/env';
 import { authenticate, checkUserActivePeriod } from '../../middleware/auth';
 import { recordAudit } from '../../middleware/audit';
+import { ensureUploadDir } from '../../utils/uploadDirs';
 
 const router = Router();
 
 const profilePhotosDir = path.resolve(__dirname, '../../../uploads/employee-photos');
-fs.mkdirSync(profilePhotosDir, { recursive: true });
+ensureUploadDir(profilePhotosDir);
 
 const profilePhotoUpload = multer({
   storage: multer.diskStorage({
@@ -49,7 +50,7 @@ function deleteOldPhoto(urlPath: string | null | undefined) {
 }
 
 const ijazahDir = path.resolve(__dirname, '../../../uploads/employee-ijazah');
-fs.mkdirSync(ijazahDir, { recursive: true });
+ensureUploadDir(ijazahDir);
 
 const ijazahUpload = multer({
   storage: multer.diskStorage({

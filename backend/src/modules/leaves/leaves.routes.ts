@@ -7,12 +7,13 @@ import { LeaveRequestStatus, LeaveType, ScopeLevel } from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import { authenticate, getBranchFilter, requireAnyPermission, requirePermission } from '../../middleware/auth';
 import { recordAudit } from '../../middleware/audit';
+import { ensureUploadDir } from '../../utils/uploadDirs';
 
 const router = Router();
 router.use(authenticate);
 
 const leaveDocsDir = path.resolve(__dirname, '../../../uploads/leave-documents');
-fs.mkdirSync(leaveDocsDir, { recursive: true });
+ensureUploadDir(leaveDocsDir);
 
 const leaveDocUpload = multer({
   storage: multer.diskStorage({

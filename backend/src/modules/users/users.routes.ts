@@ -8,12 +8,13 @@ import { ScopeLevel } from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import { authenticate, checkUserActivePeriod, requirePermission } from '../../middleware/auth';
 import { recordAudit } from '../../middleware/audit';
+import { ensureUploadDir } from '../../utils/uploadDirs';
 
 const router = Router();
 router.use(authenticate);
 
 const userSignaturesDir = path.resolve(__dirname, '../../../uploads/user-signatures');
-fs.mkdirSync(userSignaturesDir, { recursive: true });
+ensureUploadDir(userSignaturesDir);
 
 const userSignatureUpload = multer({
   storage: multer.diskStorage({

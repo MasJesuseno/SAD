@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { Prisma } from '@prisma/client';
+import path from 'path';
 
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof ZodError) {
@@ -27,6 +28,15 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
       res.status(400).json({ message: 'Referensi data terkait tidak valid atau masih digunakan' });
       return;
     }
+  }
+
+  if (err && typeof err === 'object' && (err as any).code === 'EACCES') {
+    const p = (err as any).path || '';
+    res.status(500).json({
+      message: `Server tidak memiliki izin menulis ke folder upload (${p}). Hubungi admin server untuk menjalankan: chown -R <user-proses> ${p ? path.dirname(p) : 'backend/uploads'} && chmod -R 775 ${p ? path.dirname(p) : 'backend/uploads'}`,
+    });
+    console.error('[ERROR]', err);
+    return;
   }
 
   const message = err instanceof Error ? err.message : 'Terjadi kesalahan internal server';
