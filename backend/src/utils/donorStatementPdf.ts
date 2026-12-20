@@ -45,6 +45,82 @@ export function fmtLongIdDate(d: Date): string {
   return `${String(d.getDate()).padStart(2, '0')}-${months[d.getMonth()]}-${d.getFullYear()}`;
 }
 
+// Pola Code 39: 9 elemen per karakter (bar, spasi, bar, ...), 'n' = sempit, 'w' = lebar
+const CODE39_PATTERNS: Record<string, string> = {
+  '0': 'nnnwwnwnn',
+  '1': 'wnnwnnnnw',
+  '2': 'nnwwnnnnw',
+  '3': 'wnwwnnnnn',
+  '4': 'nnnwwnnnw',
+  '5': 'wnnwwnnnn',
+  '6': 'nnwwwnnnn',
+  '7': 'nnnwnnwnw',
+  '8': 'wnnwnnwnn',
+  '9': 'nnwwnnwnn',
+  A: 'wnnnnwnnw',
+  B: 'nnwnnwnnw',
+  C: 'wnwnnwnnn',
+  D: 'nnnnwwnnw',
+  E: 'wnnnwwnnn',
+  F: 'nnwnwwnnn',
+  G: 'nnnnnwwnw',
+  H: 'wnnnnwwnn',
+  I: 'nnwnnwwnn',
+  J: 'nnnnwwwnn',
+  K: 'wnnnnnnww',
+  L: 'nnwnnnnww',
+  M: 'wnwnnnnwn',
+  N: 'nnnnwnnww',
+  O: 'wnnnwnnwn',
+  P: 'nnwnwnnwn',
+  Q: 'nnnnnnwww',
+  R: 'wnnnnnwwn',
+  S: 'nnwnnnwwn',
+  T: 'nnnnwnwwn',
+  U: 'wwnnnnnnw',
+  V: 'nwwnnnnnw',
+  W: 'wwwnnnnnn',
+  X: 'nwnnwnnnw',
+  Y: 'wwnnwnnnn',
+  Z: 'nwwnwnnnn',
+  '-': 'nwnnnnwnw',
+  '.': 'wwnnnnwnn',
+  ' ': 'nwwnnnwnn',
+  $: 'nwnwnwnnn',
+  '/': 'nwnwnnnwn',
+  '+': 'nwnnnwnwn',
+  '%': 'nnnwnwnwn',
+  '*': 'nwnnwnwnn',
+};
+
+/** Gambar barcode Code 39 (start/stop '*') dan kembalikan lebar totalnya. */
+function drawCode39Barcode(
+  doc: PDFKit.PDFDocument,
+  rawValue: string,
+  x: number,
+  y: number,
+  opts: { height?: number; narrow?: number; wide?: number } = {}
+): number {
+  const height = opts.height ?? 34;
+  const narrow = opts.narrow ?? 1;
+  const wide = opts.wide ?? 2.5;
+  const value = rawValue.toUpperCase().replace(/\*/g, '');
+  const chars = `*${value}*`.split('').filter((c) => CODE39_PATTERNS[c]);
+  if (chars.length === 0) return 0;
+
+  let cursor = x;
+  for (const ch of chars) {
+    const pattern = CODE39_PATTERNS[ch];
+    for (let i = 0; i < pattern.length; i++) {
+      const w = pattern[i] === 'w' ? wide : narrow;
+      if (i % 2 === 0) doc.rect(cursor, y, w, height).fill('#0F172A');
+      cursor += w;
+    }
+    cursor += narrow; // jarak antar karakter
+  }
+  return cursor - narrow - x;
+}
+
 function fmtAccounting(num: number): string {
   return new Intl.NumberFormat('id-ID', {
     minimumFractionDigits: 2,
@@ -231,9 +307,19 @@ export async function generateDonorStatementPdf(
     doc.font('Helvetica').fontSize(8.5).fillColor('#334155').text(addrLine, PAGE_LEFT, doc.y + 2, { width: 310 });
 
     const bigCodeY = Math.max(doc.y + 12, 148);
-    doc.font('Helvetica-Bold').fontSize(22).fillColor('#0F172A').text(`*${donor.donorCode}*`, PAGE_LEFT, bigCodeY);
+    const barcodeHeight = 34;
+    const barcodeWidth = drawCode39Barcode(doc, donor.donorCode, PAGE_LEFT, bigCodeY, { height: barcodeHeight });
+    doc
+      .font('Helvetica')
+      .fontSize(9)
+      .fillColor('#0F172A')
+      .text(donor.donorCode, PAGE_LEFT, bigCodeY + barcodeHeight + 3, {
+        width: barcodeWidth || 160,
+        align: 'center',
+        characterSpacing: 1,
+      });
 
-    const csY = bigCodeY + 30;
+    const csY = bigCodeY + barcodeHeight + 22;
     doc.font('Helvetica').fontSize(8).fillColor('#475569').text(csNote, PAGE_LEFT, csY, { width: 410 });
 
     // === BLOK DOA / AYAT ===
