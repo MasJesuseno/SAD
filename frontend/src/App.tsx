@@ -134,8 +134,22 @@ export default function App() {
               <Route path="sdm/positions" element={<PositionsPage />} />
               <Route path="sdm/levels" element={<LevelsPage />} />
               <Route path="organization" element={<Navigate to="/masters/counters" replace />} />
-              <Route path="users" element={<UsersRolesPage />} />
-              <Route path="roles" element={<RolesPage />} />
+              <Route
+                path="users"
+                element={
+                  <RequirePermission perm="users.view">
+                    <UsersRolesPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="roles"
+                element={
+                  <RequirePermission perm="users.manage">
+                    <RolesPage />
+                  </RequirePermission>
+                }
+              />
               <Route
                 path="settings/organization"
                 element={
@@ -158,7 +172,14 @@ export default function App() {
               <Route path="masters/bank-accounts" element={<BankAccountsPage />} />
               <Route path="masters/payment-channels" element={<PaymentChannelsPage />} />
               <Route path="masters/counters" element={<CountersPage />} />
-              <Route path="audit-logs" element={<AuditLogsPage />} />
+              <Route
+                path="audit-logs"
+                element={
+                  <RequirePermission perm="audit.view">
+                    <AuditLogsPage />
+                  </RequirePermission>
+                }
+              />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

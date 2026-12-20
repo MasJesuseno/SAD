@@ -125,7 +125,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       { to: '/settings/organization', label: 'Profil & Logo Organisasi', icon: Settings, perm: 'system.settings' },
       { to: '/settings/email', label: 'Pengaturan Email (SMTP)', icon: Mail, perm: 'system.settings' },
-      { to: '/roles', label: 'Pengaturan Role', icon: ShieldCheck, perm: 'users.view' },
+      { to: '/roles', label: 'Pengaturan Role', icon: ShieldCheck, perm: 'users.manage' },
       { to: '/audit-logs', label: 'Audit Log', icon: History, perm: 'audit.view' },
     ],
   },
