@@ -1058,7 +1058,23 @@ export function EmailReportsPage() {
 
             {/* Kriteria lanjutan: pernah donasi tambahan */}
             <div className="space-y-3 border-t border-slate-100 pt-3">
-              <label className="text-xs font-semibold text-slate-700">Kriteria Lanjutan</label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-slate-700">Kriteria Lanjutan</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEverDateEnabled(false);
+                    setEverDateFrom('');
+                    setEverDateTo('');
+                    setEverFundTypeIds([]);
+                    setEverCampaignIds([]);
+                    setSelectedSegmentId('');
+                  }}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Bersihkan
+                </button>
+              </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700">Pernah Donasi — Jenis Donasi</label>

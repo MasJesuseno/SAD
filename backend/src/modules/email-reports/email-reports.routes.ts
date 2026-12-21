@@ -1028,8 +1028,10 @@ router.post('/search', requirePermission('email_reports.view'), async (req, res,
       if (d.donationDate > entry.lastDonationDate) entry.lastDonationDate = d.donationDate;
     }
 
-    // Filter "pernah donasi" pada rentang tanggal / jenis donasi / campaign tertentu (opsional)
-    if (body.everDateFrom || body.everDateTo) {
+    // Filter "pernah donasi": rentang tanggal dan/atau jenis donasi / campaign tertentu (opsional)
+    // Kriteria jenis donasi/campaign diterapkan walaupun tanpa rentang tanggal,
+    // sehingga segmen seperti "WAKAF" hanya menampilkan donatur yang pernah berdonasi WAKAF.
+    if (body.everDateFrom || body.everDateTo || (body.everFundTypeIds && body.everFundTypeIds.length > 0) || (body.everCampaignIds && body.everCampaignIds.length > 0)) {
       const everFrom = body.everDateFrom ? new Date(`${body.everDateFrom}T00:00:00.000Z`) : undefined;
       const everTo = body.everDateTo ? new Date(`${body.everDateTo}T23:59:59.999Z`) : undefined;
       const everFtIds = body.everFundTypeIds;
