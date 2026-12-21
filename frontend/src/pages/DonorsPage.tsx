@@ -15,6 +15,7 @@ interface DonorItem {
   homeCity: string | null;
   npwz: string | null;
   bankTagging?: string | null;
+  emailOptOut?: boolean;
   branch?: { id: number; name: string };
   priority?: { code: string; name: string } | null;
   _count: { donations: number; interactionLogs: number };
@@ -38,6 +39,7 @@ const EMPTY_DONOR_FORM = {
   npwz: '',
   npwp: '',
   bankTagging: '',
+  emailOptOut: false,
   branchId: '',
   priorityId: '',
   dataSourceId: '',
@@ -176,6 +178,7 @@ export function DonorsPage() {
       npwz: full.npwz || '',
       npwp: full.npwp || '',
       bankTagging: full.bankTagging || '',
+      emailOptOut: Boolean(full.emailOptOut),
       branchId: full.branchId ? String(full.branchId) : '',
       priorityId: full.priorityId ? String(full.priorityId) : '',
       dataSourceId: full.dataSourceId ? String(full.dataSourceId) : '',
@@ -567,6 +570,16 @@ export function DonorsPage() {
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
+            </div>
+            <div className="flex items-end pb-2">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.emailOptOut}
+                  onChange={(e) => setForm({ ...form, emailOptOut: e.target.checked })}
+                />
+                Berhenti berlangganan email (opt-out)
+              </label>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">Kota</label>

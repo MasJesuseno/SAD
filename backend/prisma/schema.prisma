@@ -690,6 +690,7 @@ model Donor {
   bankTagging         String?   @db.VarChar(300) // Kata kunci mutasi bank (dipisah koma) untuk Suggest Matching
   reportViaEmail      Boolean   @default(false)
   reportViaPrint      Boolean   @default(true)
+  emailOptOut         Boolean   @default(false) // true = donatur meminta berhenti menerima email
   legacyKdCc          String?   @db.VarChar(30)
   legacyId            Int?      @unique
   isActive            Boolean   @default(true)
@@ -1035,6 +1036,11 @@ enum EmailBatchStatus {
   FAILED
 }
 
+enum EmailBatchType {
+  REPORT
+  CAMPAIGN
+}
+
 enum EmailItemStatus {
   PENDING
   SENT
@@ -1057,6 +1063,7 @@ model EmailSetting {
   defaultBody    String?  @db.Text
   receiptSubject String   @default("Kuitansi Donasi #{no_kuitansi} - {nama_organisasi}") @db.VarChar(250)
   receiptBody    String?  @db.Text
+  publicBaseUrl  String?  @db.VarChar(300)
   updatedAt      DateTime @updatedAt
 
   @@map("email_settings")
@@ -1064,13 +1071,17 @@ model EmailSetting {
 
 model EmailBatch {
   id              Int              @id @default(autoincrement())
-  dateFrom        DateTime         @db.Date
-  dateTo          DateTime         @db.Date
+  type            EmailBatchType   @default(REPORT)
+  dateFrom        DateTime?        @db.Date
+  dateTo          DateTime?        @db.Date
   fundTypeIdsJson String?          @db.Text
+  campaignIdsJson String?          @db.Text
   fundTypeSummary String?          @db.VarChar(300)
   branchId        Int?
   subjectTemplate String           @db.VarChar(250)
   bodyTemplate    String           @db.Text
+  bannerUrl       String?          @db.VarChar(500)
+  attachmentsJson String?          @db.Text
   status          EmailBatchStatus @default(QUEUED)
   totalRecipients Int              @default(0)
   sentCount       Int              @default(0)

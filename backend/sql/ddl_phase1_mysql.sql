@@ -406,6 +406,7 @@ CREATE TABLE `donors` (
     `bankTagging` VARCHAR(300) NULL,
     `reportViaEmail` BOOLEAN NOT NULL DEFAULT false,
     `reportViaPrint` BOOLEAN NOT NULL DEFAULT true,
+    `emailOptOut` BOOLEAN NOT NULL DEFAULT false,
     `legacyKdCc` VARCHAR(30) NULL,
     `legacyId` INTEGER NULL,
     `isActive` BOOLEAN NOT NULL DEFAULT true,
@@ -662,6 +663,7 @@ CREATE TABLE `email_settings` (
     `defaultBody` TEXT NULL,
     `receiptSubject` VARCHAR(250) NOT NULL DEFAULT 'Kuitansi Donasi #{no_kuitansi} - {nama_organisasi}',
     `receiptBody` TEXT NULL,
+    `publicBaseUrl` VARCHAR(300) NULL,
     `updatedAt` DATETIME(3) NOT NULL,
 
     PRIMARY KEY (`id`)
@@ -670,13 +672,17 @@ CREATE TABLE `email_settings` (
 -- CreateTable
 CREATE TABLE `email_batches` (
     `id` INTEGER NOT NULL AUTO_INCREMENT,
-    `dateFrom` DATE NOT NULL,
-    `dateTo` DATE NOT NULL,
+    `type` ENUM('REPORT', 'CAMPAIGN') NOT NULL DEFAULT 'REPORT',
+    `dateFrom` DATE NULL,
+    `dateTo` DATE NULL,
     `fundTypeIdsJson` TEXT NULL,
+    `campaignIdsJson` TEXT NULL,
     `fundTypeSummary` VARCHAR(300) NULL,
     `branchId` INTEGER NULL,
     `subjectTemplate` VARCHAR(250) NOT NULL,
     `bodyTemplate` TEXT NOT NULL,
+    `bannerUrl` VARCHAR(500) NULL,
+    `attachmentsJson` TEXT NULL,
     `status` ENUM('QUEUED', 'RUNNING', 'COMPLETED', 'FAILED') NOT NULL DEFAULT 'QUEUED',
     `totalRecipients` INTEGER NOT NULL DEFAULT 0,
     `sentCount` INTEGER NOT NULL DEFAULT 0,

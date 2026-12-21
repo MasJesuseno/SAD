@@ -330,6 +330,7 @@ router.post('/', requirePermission('donors.manage'), async (req, res, next) => {
       npwz: z.string().max(60).optional().nullable(),
       npwp: z.string().max(60).optional().nullable(),
       bankTagging: z.string().max(300).optional().nullable(),
+      emailOptOut: z.boolean().optional(),
     });
     const body = schema.parse(req.body);
     const branchId = body.branchId ?? req.user!.branchId ?? 1;
@@ -514,6 +515,7 @@ router.put('/:id', requirePermission('donors.manage'), async (req, res, next) =>
       npwz: z.string().max(60).optional().nullable(),
       npwp: z.string().max(60).optional().nullable(),
       bankTagging: z.string().max(300).optional().nullable(),
+      emailOptOut: z.boolean().optional(),
       isActive: z.boolean().optional(),
     });
     const body = schema.parse(req.body);

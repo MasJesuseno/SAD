@@ -46,6 +46,7 @@ export function EmailSettingsPage() {
     defaultBody: '',
     receiptSubject: '',
     receiptBody: '',
+    publicBaseUrl: '',
   });
   const [hasPassword, setHasPassword] = useState(false);
   const [isConfigured, setIsConfigured] = useState(false);
@@ -73,6 +74,7 @@ export function EmailSettingsPage() {
       defaultBody: s.defaultBody || '',
       receiptSubject: s.receiptSubject || '',
       receiptBody: s.receiptBody || '',
+      publicBaseUrl: s.publicBaseUrl || '',
     });
     setHasPassword(Boolean(s.hasPassword));
     setIsConfigured(Boolean(s.isConfigured));
@@ -102,6 +104,7 @@ export function EmailSettingsPage() {
         defaultBody: form.defaultBody,
         receiptSubject: form.receiptSubject,
         receiptBody: form.receiptBody,
+        publicBaseUrl: form.publicBaseUrl || null,
       });
       setHasPassword(Boolean(res.data.hasPassword));
       setIsConfigured(Boolean(res.data.isConfigured));
@@ -297,6 +300,21 @@ export function EmailSettingsPage() {
                 placeholder="cs@lazismu.org"
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                URL Publik Aplikasi (opsional — untuk menampilkan gambar banner Email Kampanye)
+              </label>
+              <input
+                value={form.publicBaseUrl}
+                onChange={(e) => setForm({ ...form, publicBaseUrl: e.target.value })}
+                placeholder="https://sad.lazismu.org"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Alamat server yang bisa diakses publik dari internet (tanpa garis miring di akhir). Dipakai agar gambar banner tampil di Gmail/email penerima. Jika kosong, dipakai alamat browser saat mengirim.
+              </p>
             </div>
           </div>
 
