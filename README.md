@@ -37,7 +37,18 @@ Buka browser ke `http://localhost:5173` dan login dengan akun default:
 - `npm run build` — Kompilasi TypeScript production
 
 ## Update ke Server Production
+
+### Langsung di terminal server (lewat SSH)
+```bash
+cd /path/ke/proyek
+bash update-server.sh
+```
+- Skrip menjalankan `git pull`, `npm ci`, generate Prisma, build backend & frontend, lalu restart backend (otomatis lewat PM2 atau systemd bila terdeteksi).
+- Opsi: `--path <folder>`, `--branch <nama>`, `--db-push` (sinkronisasi skema database), `--seed` (seed ulang izin role ke bawaan), `--pm2 <nama-app>`, `--service <nama-service>`.
+- Untuk pertama kali di server: `git pull && bash update-server.sh`.
+
+### Dari komputer lokal (push + deploy sekaligus)
 1. Salin `deploy.env.example` menjadi `deploy.env`, lalu isi host, user SSH, path proyek, dan nama proses PM2/systemd di server.
 2. Jalankan dari Git Bash: `bash deploy.sh`
    - Skrip push ke Git, lalu di server menjalankan `git pull`, `npm ci`, generate Prisma, build backend & frontend, dan restart backend.
-   - Opsi: `--db-push` (sinkronisasi skema database), `--seed` (seed ulang izin role ke bawaan), `--no-push` (lewati push Git).
+   - Opsi: `--db-push`, `--seed`, `--no-push` (lewati push Git).
