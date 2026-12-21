@@ -35,3 +35,9 @@ Buka browser ke `http://localhost:5173` dan login dengan akun default:
 - `npm run seed` — Isi ulang master & RBAC bawaan
 - `npm run migrate:mssql` — Jalankan migrasi ETL dari SQL Server `db_lazismu`
 - `npm run build` — Kompilasi TypeScript production
+
+## Update ke Server Production
+1. Salin `deploy.env.example` menjadi `deploy.env`, lalu isi host, user SSH, path proyek, dan nama proses PM2/systemd di server.
+2. Jalankan dari Git Bash: `bash deploy.sh`
+   - Skrip push ke Git, lalu di server menjalankan `git pull`, `npm ci`, generate Prisma, build backend & frontend, dan restart backend.
+   - Opsi: `--db-push` (sinkronisasi skema database), `--seed` (seed ulang izin role ke bawaan), `--no-push` (lewati push Git).

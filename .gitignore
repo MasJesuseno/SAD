@@ -8,3 +8,4 @@ uploads/
 Thumbs.db
 
 backend/backups/
+deploy.env
