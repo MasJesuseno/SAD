@@ -1121,3 +1121,16 @@ model EmailBatchItem {
   @@index([donorId])
   @@map("email_batch_items")
 }
+
+// Segmen tersimpan untuk filter Email Laporan Donasi & Email Kampanye
+model EmailSegment {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(150)
+  mode         String   @default("REPORT") @db.VarChar(20) // REPORT | CAMPAIGN
+  criteriaJson String   @db.Text
+  createdById  Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("email_segments")
+}

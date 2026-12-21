@@ -940,3 +940,16 @@ ALTER TABLE `email_batch_items` ADD CONSTRAINT `email_batch_items_batchId_fkey` 
 -- AddForeignKey
 ALTER TABLE `email_batch_items` ADD CONSTRAINT `email_batch_items_donorId_fkey` FOREIGN KEY (`donorId`) REFERENCES `donors`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
+
+-- CreateTable
+CREATE TABLE `email_segments` (
+    `id` INTEGER NOT NULL AUTO_INCREMENT,
+    `name` VARCHAR(150) NOT NULL,
+    `mode` VARCHAR(20) NOT NULL DEFAULT 'REPORT',
+    `criteriaJson` TEXT NOT NULL,
+    `createdById` INTEGER NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

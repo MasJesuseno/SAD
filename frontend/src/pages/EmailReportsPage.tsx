@@ -73,6 +73,19 @@ export function EmailReportsPage() {
   const [everDateEnabled, setEverDateEnabled] = useState(false);
   const [everDateFrom, setEverDateFrom] = useState('');
   const [everDateTo, setEverDateTo] = useState('');
+  const [everFundTypeIds, setEverFundTypeIds] = useState<number[]>([]);
+  const [everCampaignIds, setEverCampaignIds] = useState<number[]>([]);
+  const [donorIdsText, setDonorIdsText] = useState('');
+  const [excludeDonorIdsText, setExcludeDonorIdsText] = useState('');
+  const [donorTypes, setDonorTypes] = useState<string[]>([]);
+  const [genders, setGenders] = useState<string[]>([]);
+  const [citiesText, setCitiesText] = useState('');
+  const [hasActiveCommitment, setHasActiveCommitment] = useState<'' | 'yes' | 'no'>('');
+
+  // Segmen tersimpan
+  const [segments, setSegments] = useState<any[]>([]);
+  const [selectedSegmentId, setSelectedSegmentId] = useState('');
+  const [segmentName, setSegmentName] = useState('');
 
   // Hasil pencarian & seleksi
   const [searching, setSearching] = useState(false);
@@ -102,16 +115,18 @@ export function EmailReportsPage() {
   const [error, setError] = useState('');
 
   const loadInitial = async () => {
-    const [mRes, sRes, bRes] = await Promise.all([
+    const [mRes, sRes, bRes, segRes] = await Promise.all([
       api.get('/masters/all'),
       api.get('/email-reports/config'),
       api.get('/email-reports/batches'),
+      api.get('/email-reports/segments', { params: { mode } }),
     ]);
     setMasters(mRes.data);
     setSmtpConfig(sRes.data);
     setSubjectTemplate(sRes.data.defaultSubject || '');
     setBodyTemplate(sRes.data.defaultBody || '');
     setBatches(bRes.data);
+    setSegments(segRes.data || []);
 
     const running = bRes.data.find((b: any) => b.status === 'RUNNING' || b.status === 'QUEUED');
     if (running) setActiveBatch(running);
@@ -120,6 +135,17 @@ export function EmailReportsPage() {
   useEffect(() => {
     loadInitial();
   }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await api.get('/email-reports/segments', { params: { mode: mode === 'report' ? 'REPORT' : 'CAMPAIGN' } });
+        setSegments(res.data || []);
+      } catch {
+        // ignore
+      }
+    })();
+  }, [mode]);
 
   // Poll progress saat batch sedang berjalan
   useEffect(() => {
@@ -154,6 +180,115 @@ export function EmailReportsPage() {
     );
   };
 
+  const parseIdList = (value: string): number[] =>
+    value
+      .split(/[^0-9]+/)
+      .map((x) => Number(x))
+      .filter((n) => Number.isFinite(n) && n > 0);
+
+  const parseTextList = (value: string): string[] =>
+    value
+      .split(/[,;]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+
+  const toggleInList = (value: string, list: string[], setList: (v: string[]) => void) => {
+    setList(list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
+  };
+
+  const collectCriteria = () => ({
+    dateFrom,
+    dateTo,
+    fundTypeIds: selectedFundTypeIds,
+    campaignIds: selectedCampaignIds,
+    branchId: branchId ? Number(branchId) : null,
+    onlyWithEmail,
+    excludeOptOut,
+    excludeBatchId: excludeBatchId ? Number(excludeBatchId) : null,
+    everDateEnabled,
+    everDateFrom: everDateEnabled && everDateFrom ? everDateFrom : null,
+    everDateTo: everDateEnabled && everDateTo ? everDateTo : null,
+    everFundTypeIds,
+    everCampaignIds,
+    donorIdsText,
+    excludeDonorIdsText,
+    donorTypes,
+    genders,
+    citiesText,
+    hasActiveCommitment,
+  });
+
+  const applyCriteria = (c: any) => {
+    if (!c) return;
+    if (c.dateFrom) setDateFrom(c.dateFrom);
+    if (c.dateTo) setDateTo(c.dateTo);
+    setSelectedFundTypeIds(Array.isArray(c.fundTypeIds) ? c.fundTypeIds : []);
+    setSelectedCampaignIds(Array.isArray(c.campaignIds) ? c.campaignIds : []);
+    setBranchId(c.branchId ? String(c.branchId) : '');
+    setOnlyWithEmail(Boolean(c.onlyWithEmail));
+    setExcludeOptOut(c.excludeOptOut !== false);
+    setExcludeBatchId(c.excludeBatchId ? String(c.excludeBatchId) : '');
+    setEverDateEnabled(Boolean(c.everDateEnabled));
+    setEverDateFrom(c.everDateFrom || '');
+    setEverDateTo(c.everDateTo || '');
+    setEverFundTypeIds(Array.isArray(c.everFundTypeIds) ? c.everFundTypeIds : []);
+    setEverCampaignIds(Array.isArray(c.everCampaignIds) ? c.everCampaignIds : []);
+    setDonorIdsText(c.donorIdsText || '');
+    setExcludeDonorIdsText(c.excludeDonorIdsText || '');
+    setDonorTypes(Array.isArray(c.donorTypes) ? c.donorTypes : []);
+    setGenders(Array.isArray(c.genders) ? c.genders : []);
+    setCitiesText(c.citiesText || '');
+    setHasActiveCommitment(c.hasActiveCommitment || '');
+  };
+
+  const handleSaveSegment = async () => {
+    const name = segmentName.trim();
+    if (!name) {
+      setError('Isi nama segmen terlebih dahulu.');
+      return;
+    }
+    try {
+      await api.post('/email-reports/segments', {
+        name,
+        mode: mode === 'report' ? 'REPORT' : 'CAMPAIGN',
+        criteria: collectCriteria(),
+      });
+      setSegmentName('');
+      const res = await api.get('/email-reports/segments', {
+        params: { mode: mode === 'report' ? 'REPORT' : 'CAMPAIGN' },
+      });
+      setSegments(res.data || []);
+      setNotice('Segmen berhasil disimpan.');
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Gagal menyimpan segmen');
+    }
+  };
+
+  const handleLoadSegment = (id: string) => {
+    setSelectedSegmentId(id);
+    const seg = segments.find((s) => String(s.id) === id);
+    if (seg) {
+      try {
+        applyCriteria(JSON.parse(seg.criteriaJson));
+        setNotice(`Segmen "${seg.name}" dimuat.`);
+      } catch {
+        setError('Data segmen tidak valid.');
+      }
+    }
+  };
+
+  const handleDeleteSegment = async (id: number) => {
+    if (!confirm('Hapus segmen ini?')) return;
+    try {
+      await api.delete(`/email-reports/segments/${id}`);
+      setSegments((prev) => prev.filter((s) => s.id !== id));
+      if (String(id) === selectedSegmentId) setSelectedSegmentId('');
+      setNotice('Segmen dihapus.');
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Gagal menghapus segmen');
+    }
+  };
+
   const handleSearch = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setSearching(true);
@@ -171,6 +306,14 @@ export function EmailReportsPage() {
         excludeBatchId: excludeBatchId ? Number(excludeBatchId) : null,
         everDateFrom: everDateEnabled && everDateFrom ? everDateFrom : null,
         everDateTo: everDateEnabled && everDateTo ? everDateTo : null,
+        everFundTypeIds,
+        everCampaignIds,
+        donorIds: parseIdList(donorIdsText),
+        excludeDonorIds: parseIdList(excludeDonorIdsText),
+        donorTypes,
+        genders,
+        cities: parseTextList(citiesText),
+        hasActiveCommitment: hasActiveCommitment === 'yes' ? true : hasActiveCommitment === 'no' ? false : undefined,
       });
       setSearchResult(res.data);
       setHasSearched(true);
@@ -868,6 +1011,179 @@ export function EmailReportsPage() {
                       </option>
                     ))}
                   </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Segmen tersimpan */}
+            <div className="space-y-2 border-t border-slate-100 pt-3">
+              <label className="text-xs font-semibold text-slate-700">Segmen Tersimpan</label>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={selectedSegmentId}
+                  onChange={(e) => handleLoadSegment(e.target.value)}
+                  className="rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs"
+                >
+                  <option value="">Pilih segmen...</option>
+                  {segments.map((s: any) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={segmentName}
+                  onChange={(e) => setSegmentName(e.target.value)}
+                  placeholder="Nama segmen baru"
+                  className="rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveSegment}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Simpan
+                </button>
+                {selectedSegmentId && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSegment(Number(selectedSegmentId))}
+                    className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                  >
+                    Hapus
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Kriteria lanjutan: pernah donasi tambahan */}
+            <div className="space-y-3 border-t border-slate-100 pt-3">
+              <label className="text-xs font-semibold text-slate-700">Kriteria Lanjutan</label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Pernah Donasi — Jenis Donasi</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {masters.fundTypes.map((ft: any) => {
+                      const active = everFundTypeIds.includes(ft.id);
+                      return (
+                        <button
+                          key={ft.id}
+                          type="button"
+                          onClick={() =>
+                            setEverFundTypeIds((prev) =>
+                              prev.includes(ft.id) ? prev.filter((x) => x !== ft.id) : [...prev, ft.id]
+                            )
+                          }
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                            active ? 'border-orange-500 bg-orange-100 text-orange-900' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                          }`}
+                        >
+                          {active ? '✓ ' : ''}{ft.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                {(masters.campaigns || []).length > 0 && (
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Pernah Donasi — Campaign</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(masters.campaigns || []).map((c: any) => {
+                        const active = everCampaignIds.includes(c.id);
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() =>
+                              setEverCampaignIds((prev) =>
+                                prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id]
+                              )
+                            }
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                              active ? 'border-orange-500 bg-orange-100 text-orange-900' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                            }`}
+                          >
+                            {active ? '✓ ' : ''}{c.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Tipe Donatur</label>
+                  <div className="flex gap-3 text-xs">
+                    {['INDIVIDUAL', 'CORPORATE'].map((t) => (
+                      <label key={t} className="inline-flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={donorTypes.includes(t)}
+                          onChange={() => toggleInList(t, donorTypes, setDonorTypes)}
+                        />
+                        {t === 'INDIVIDUAL' ? 'Perorangan' : 'Perusahaan'}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Jenis Kelamin</label>
+                  <div className="flex gap-3 text-xs">
+                    {['L', 'P'].map((g) => (
+                      <label key={g} className="inline-flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={genders.includes(g)}
+                          onChange={() => toggleInList(g, genders, setGenders)}
+                        />
+                        {g === 'L' ? 'Laki-laki' : 'Perempuan'}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Kota (pisahkan dengan koma)</label>
+                  <input
+                    value={citiesText}
+                    onChange={(e) => setCitiesText(e.target.value)}
+                    placeholder="Jakarta, Bandung"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Komitmen Rutin Aktif</label>
+                  <select
+                    value={hasActiveCommitment}
+                    onChange={(e) => setHasActiveCommitment(e.target.value as '' | 'yes' | 'no')}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    <option value="">Semua</option>
+                    <option value="yes">Hanya yang punya komitmen aktif</option>
+                    <option value="no">Hanya yang tidak punya komitmen aktif</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">ID Donatur yang Disertakan (pisahkan dengan koma)</label>
+                  <input
+                    value={donorIdsText}
+                    onChange={(e) => setDonorIdsText(e.target.value)}
+                    placeholder="1,2,3"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">ID Donatur yang Dikecualikan</label>
+                  <input
+                    value={excludeDonorIdsText}
+                    onChange={(e) => setExcludeDonorIdsText(e.target.value)}
+                    placeholder="4,5"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
                 </div>
               </div>
             </div>

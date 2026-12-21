@@ -16,6 +16,7 @@ export interface DonorStatementFilter {
   fundTypeId?: number;
   fundTypeIds?: number[];
   campaignId?: number;
+  campaignIds?: number[];
 }
 
 export interface GeneratedStatementResult {
@@ -135,6 +136,13 @@ export async function generateDonorStatementPdf(
   const dateFromStr = (filters.dateFrom || '').trim();
   const dateToStr = (filters.dateTo || '').trim();
   const campaignId = filters.campaignId;
+  const campIds: number[] = [];
+  if (filters.campaignIds && filters.campaignIds.length > 0) {
+    for (const id of filters.campaignIds) {
+      if (Number.isFinite(id) && id > 0) campIds.push(id);
+    }
+  }
+  const campSet = campIds.length > 0 ? new Set(campIds) : null;
 
   const ftIds: number[] = [];
   if (filters.fundTypeIds && filters.fundTypeIds.length > 0) {
@@ -167,12 +175,13 @@ export async function generateDonorStatementPdf(
         donorId,
         status: { in: activeStatuses },
         ...(dateFilter ? { donationDate: dateFilter } : {}),
-        ...(ftIds.length > 0 || campaignId
+        ...(ftIds.length > 0 || campaignId || campSet
           ? {
               items: {
                 some: {
                   ...(ftIds.length > 0 ? { fundTypeId: { in: ftIds } } : {}),
                   ...(campaignId ? { campaignId } : {}),
+                  ...(campSet ? { campaignId: { in: campIds } } : {}),
                 },
               },
             }
@@ -206,6 +215,7 @@ export async function generateDonorStatementPdf(
     for (const it of d.items) {
       if (ftSet && !ftSet.has(it.fundTypeId)) continue;
       if (campaignId && it.campaignId !== campaignId) continue;
+      if (campSet && (!it.campaignId || !campSet.has(it.campaignId))) continue;
       const amt = Number(it.amount || 0);
       const label = it.campaign ? `${it.fundType.name} — ${it.campaign.name}` : it.fundType.name;
       rows.push({ trxDate: d.donationDate, postDate, label, amount: amt });

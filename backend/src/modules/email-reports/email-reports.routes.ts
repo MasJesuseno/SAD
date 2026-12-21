@@ -12,6 +12,7 @@ import { ensureUploadDir } from '../../utils/uploadDirs';
 import { formatRupiah } from '../../utils/helpers';
 import { fmtLongIdDate, generateDonorStatementPdf } from '../../utils/donorStatementPdf';
 import { generateDonationReceiptPdf } from '../../utils/donationReceiptPdf';
+import { buildUnsubscribeUrl } from '../../utils/unsubscribe';
 
 const router = Router();
 router.use(authenticate);
@@ -90,6 +91,7 @@ function buildCampaignHtml(opts: {
   orgName: string;
   subject: string;
   bannerSrc?: string | null;
+  unsubscribeUrl?: string | null;
 }): string {
   const htmlParagraphs = escapeHtml(opts.plainBody).replace(/\r?\n/g, '<br/>');
   const bannerHtml = opts.bannerSrc
@@ -109,7 +111,7 @@ function buildCampaignHtml(opts: {
       ${htmlParagraphs}
     </div>
     <div style="background:#fff7ed;border-top:1px solid #fed7aa;padding:14px 24px;font-size:11px;color:#9a3412;">
-      Email ini dikirim oleh ${escapeHtml(opts.orgName)}. Jika Anda tidak ingin menerima email lagi, silakan hubungi kami.
+      Email ini dikirim oleh ${escapeHtml(opts.orgName)}.${opts.unsubscribeUrl ? ` Jika Anda tidak ingin menerima email lagi, <a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#9a3412;">berhenti berlangganan di sini</a>.` : ''}
     </div>
   </div>
 </body>
@@ -313,6 +315,15 @@ async function processEmailBatch(batchId: number) {
         fundTypeIds = [];
       }
     }
+    let campaignIds: number[] = [];
+    if (batch.campaignIdsJson) {
+      try {
+        const parsed = JSON.parse(batch.campaignIdsJson);
+        if (Array.isArray(parsed)) campaignIds = parsed.map(Number).filter((n) => Number.isFinite(n) && n > 0);
+      } catch {
+        campaignIds = [];
+      }
+    }
 
     const dateFromStr = batch.dateFrom ? batch.dateFrom.toISOString().slice(0, 10) : '';
     const dateToStr = batch.dateTo ? batch.dateTo.toISOString().slice(0, 10) : '';
@@ -340,6 +351,15 @@ async function processEmailBatch(batchId: number) {
     // Banner bisa berupa URL publik absolut (https://.../uploads/...) atau path relatif (fallback inline cid)
     const campaignBannerAbsoluteUrl =
       isCampaign && batch.bannerUrl && /^https?:\/\//i.test(batch.bannerUrl) ? batch.bannerUrl : null;
+    // URL publik untuk link berhenti berlangganan
+    let campaignPublicBase = resolvePublicBase(settings.publicBaseUrl);
+    if (!campaignPublicBase && campaignBannerAbsoluteUrl) {
+      try {
+        campaignPublicBase = new URL(campaignBannerAbsoluteUrl).origin;
+      } catch {
+        campaignPublicBase = null;
+      }
+    }
     const campaignBanner =
       isCampaign && batch.bannerUrl && !campaignBannerAbsoluteUrl ? resolveCampaignAsset(batch.bannerUrl) : null;
     const campaignAttachments: Array<{ filename: string; content: Buffer; contentType?: string }> = [];
@@ -393,11 +413,13 @@ async function processEmailBatch(batchId: number) {
           };
           subject = interpolateTemplate(batch.subjectTemplate, vars);
           plainBody = interpolateTemplate(batch.bodyTemplate, vars);
+          const unsubscribeUrl = buildUnsubscribeUrl(campaignPublicBase, item.donorId);
           htmlBody = buildCampaignHtml({
             plainBody,
             orgName,
             subject,
             bannerSrc: campaignBannerAbsoluteUrl || (campaignBanner ? `cid:${CAMPAIGN_BANNER_CID}` : null),
+            unsubscribeUrl,
           });
           attachments = [
             ...(campaignBanner && !campaignBannerAbsoluteUrl
@@ -418,6 +440,7 @@ async function processEmailBatch(batchId: number) {
             dateFrom: dateFromStr,
             dateTo: dateToStr,
             fundTypeIds: fundTypeIds.length > 0 ? fundTypeIds : undefined,
+            campaignIds: campaignIds.length > 0 ? campaignIds : undefined,
           });
 
           const vars = {
@@ -787,6 +810,75 @@ router.post('/settings/test-send', requirePermission('system.settings'), async (
 });
 
 // ============================================================
+// 1b. SIMPAN & MUAT SEGMENT FILTER EMAIL
+// ============================================================
+
+router.get('/segments', requirePermission('email_reports.view'), async (req, res, next) => {
+  try {
+    const mode = String(req.query.mode || '').trim().toUpperCase();
+    const where = mode === 'REPORT' || mode === 'CAMPAIGN' ? { mode } : {};
+    const rows = await prisma.emailSegment.findMany({
+      where,
+      orderBy: { updatedAt: 'desc' },
+    });
+    res.json(rows);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/segments', requirePermission('email_reports.view'), requirePermission('donors.manage'), async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        name: z.string().trim().min(2).max(150),
+        mode: z.enum(['REPORT', 'CAMPAIGN']).default('REPORT'),
+        criteria: z.record(z.any()),
+      })
+      .parse(req.body || {});
+    const row = await prisma.emailSegment.create({
+      data: {
+        name: body.name,
+        mode: body.mode,
+        criteriaJson: JSON.stringify(body.criteria),
+        createdById: req.user!.id,
+      },
+    });
+    await recordAudit({
+      req,
+      action: 'CREATE_EMAIL_SEGMENT',
+      entityType: 'EmailSegment',
+      entityId: row.id,
+      summary: `Simpan segmen email "${row.name}" (${row.mode})`,
+    });
+    res.status(201).json(row);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/segments/:id', requirePermission('email_reports.view'), requirePermission('donors.manage'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id <= 0) {
+      res.status(400).json({ message: 'ID segmen tidak valid.' });
+      return;
+    }
+    await prisma.emailSegment.delete({ where: { id } });
+    await recordAudit({
+      req,
+      action: 'DELETE_EMAIL_SEGMENT',
+      entityType: 'EmailSegment',
+      entityId: id,
+      summary: `Hapus segmen email #${id}`,
+    });
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================
 // 2. CARI / PREVIEW DATA DONATUR SEBELUM KIRIM MASSAL
 // ============================================================
 
@@ -808,6 +900,13 @@ router.post('/search', requirePermission('email_reports.view'), async (req, res,
         everFundTypeIds: z.array(z.coerce.number().int().positive()).default([]),
         everCampaignIds: z.array(z.coerce.number().int().positive()).default([]),
         search: z.string().max(120).optional(),
+        // Kriteria lanjutan
+        donorIds: z.array(z.coerce.number().int().positive()).default([]),
+        excludeDonorIds: z.array(z.coerce.number().int().positive()).default([]),
+        donorTypes: z.array(z.enum(['INDIVIDUAL', 'CORPORATE'])).default([]),
+        genders: z.array(z.string().max(10)).default([]),
+        cities: z.array(z.string().max(100)).default([]),
+        hasActiveCommitment: z.boolean().optional(),
       })
       .parse(req.body);
 
@@ -851,6 +950,10 @@ router.post('/search', requirePermission('email_reports.view'), async (req, res,
             email: true,
             phone: true,
             emailOptOut: true,
+            isActive: true,
+            donorType: true,
+            gender: true,
+            homeCity: true,
             branch: { select: { id: true, name: true } },
           },
         },
@@ -884,6 +987,7 @@ router.post('/search', requirePermission('email_reports.view'), async (req, res,
 
     for (const d of donations) {
       if (!d.donor || !d.donorId) continue;
+      if (!d.donor.isActive) continue; // donatur nonaktif tidak dikirimi email
       if (body.excludeOptOut && d.donor.emailOptOut) continue;
       let matchingSum = 0;
       let matchingItems = 0;
@@ -960,6 +1064,44 @@ router.post('/search', requirePermission('email_reports.view'), async (req, res,
         }
         for (const id of candidateIds) {
           if (!eligible.has(id)) map.delete(id);
+        }
+      }
+    }
+
+    // Filter kriteria lanjutan: per donatur, profil, dan komitmen rutin
+    {
+      const candidateIds = Array.from(map.keys());
+      if (candidateIds.length > 0) {
+        // Profil donor (tipe, gender, kota)
+        const profileRows = await prisma.donor.findMany({
+          where: { id: { in: candidateIds } },
+          select: { id: true, donorType: true, gender: true, homeCity: true },
+        });
+        const profileMap = new Map<number, { donorType: string; gender: string | null; homeCity: string | null }>();
+        for (const r of profileRows) profileMap.set(r.id, { donorType: r.donorType, gender: r.gender, homeCity: r.homeCity });
+
+        // Komitmen rutin aktif
+        let commitmentSet = new Set<number>();
+        if (body.hasActiveCommitment !== undefined) {
+          const commitRows = await prisma.donorCommitment.findMany({
+            where: { donorId: { in: candidateIds }, isActive: true },
+            select: { donorId: true },
+            distinct: ['donorId'],
+          });
+          commitmentSet = new Set(commitRows.map((r) => r.donorId));
+        }
+
+        for (const id of candidateIds) {
+          const p = profileMap.get(id);
+          let remove = false;
+          if (body.donorIds.length > 0 && !body.donorIds.includes(id)) remove = true;
+          if (body.excludeDonorIds.length > 0 && body.excludeDonorIds.includes(id)) remove = true;
+          if (body.donorTypes.length > 0 && (!p || !body.donorTypes.includes(p.donorType as any))) remove = true;
+          if (body.genders.length > 0 && (!p || !p.gender || !body.genders.includes(p.gender))) remove = true;
+          if (body.cities.length > 0 && (!p || !p.homeCity || !body.cities.includes(p.homeCity))) remove = true;
+          if (body.hasActiveCommitment === true && !commitmentSet.has(id)) remove = true;
+          if (body.hasActiveCommitment === false && commitmentSet.has(id)) remove = true;
+          if (remove) map.delete(id);
         }
       }
     }
@@ -1121,7 +1263,7 @@ router.post('/campaign/preview', requirePermission('email_reports.view'), async 
       getOrCreateEmailSettings(),
       prisma.organizationSetting.findUnique({ where: { id: 1 } }),
       body.sampleDonorId
-        ? prisma.donor.findUnique({ where: { id: body.sampleDonorId }, select: { name: true, donorCode: true } })
+        ? prisma.donor.findUnique({ where: { id: body.sampleDonorId }, select: { id: true, name: true, donorCode: true } })
         : Promise.resolve(null),
     ]);
     const orgName = org?.organizationName || settings.fromName || 'LAZISMU';
@@ -1155,6 +1297,7 @@ router.post('/campaign/preview', requirePermission('email_reports.view'), async 
       orgName,
       subject,
       bannerSrc: banner ? (previewBase ? `${previewBase}${body.bannerUrl}` : body.bannerUrl) : null,
+      unsubscribeUrl: sample ? buildUnsubscribeUrl(previewBase, sample.id) : null,
     });
 
     res.json({ subject, text: plainBody, html, bannerUrl: banner ? body.bannerUrl : null, attachments });
@@ -1195,7 +1338,7 @@ router.post(
         getOrCreateEmailSettings(),
         prisma.organizationSetting.findUnique({ where: { id: 1 } }),
         body.sampleDonorId
-          ? prisma.donor.findUnique({ where: { id: body.sampleDonorId }, select: { name: true, donorCode: true } })
+          ? prisma.donor.findUnique({ where: { id: body.sampleDonorId }, select: { id: true, name: true, donorCode: true } })
           : Promise.resolve(null),
       ]);
       if (!settings.smtpHost || !settings.fromEmail) {
@@ -1251,6 +1394,7 @@ router.post(
         orgName,
         subject,
         bannerSrc: useHostedBanner ? `${publicBase}${body.bannerUrl}` : banner ? `cid:${CAMPAIGN_BANNER_CID}` : null,
+        unsubscribeUrl: sample ? buildUnsubscribeUrl(publicBase, sample.id) : null,
       });
 
       const transporter = createTransporter({
@@ -1346,7 +1490,7 @@ router.post(
 
       // Verifikasi ulang donatur (opt-out & email tidak valid selalu dilewati)
       const donors = await prisma.donor.findMany({
-        where: { id: { in: body.donorIds }, emailOptOut: false },
+        where: { id: { in: body.donorIds }, emailOptOut: false, isActive: true },
         select: {
           id: true,
           donorCode: true,
@@ -1466,7 +1610,7 @@ router.post('/batches', requirePermission('email_reports.view'), requirePermissi
     // Verifikasi ulang donatur & hitung ringkasan per donor (donatur opt-out selalu dilewati)
     const [donors, selectedFundTypes] = await Promise.all([
       prisma.donor.findMany({
-        where: { id: { in: body.donorIds }, emailOptOut: false },
+        where: { id: { in: body.donorIds }, emailOptOut: false, isActive: true },
         select: {
           id: true,
           donorCode: true,
