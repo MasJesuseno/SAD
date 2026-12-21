@@ -359,7 +359,17 @@ export function EmailReportsPage() {
         setCampaignAttachments((prev) => [...prev, asset]);
       }
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Gagal mengunggah file');
+      const status = err?.response?.status;
+      const msg = err?.response?.data?.message;
+      if (msg) {
+        setError(msg);
+      } else if (status === 413) {
+        setError('File terlalu besar untuk server (HTTP 413). Naikkan batas upload di Nginx (client_max_body_size) atau perkecil file.');
+      } else if (status) {
+        setError(`Gagal mengunggah file (HTTP ${status}). Cek log server backend.`);
+      } else {
+        setError(`Gagal mengunggah file: ${err?.message || 'koneksi ke server terputus'}`);
+      }
     } finally {
       if (kind === 'banner') setUploadingBanner(false);
       else setUploadingAttachment(false);
