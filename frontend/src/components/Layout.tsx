@@ -77,6 +77,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       { to: '/donors', label: 'Data Donatur', icon: Users, perm: 'donors.view' },
       { to: '/donations', label: 'Transaksi Donasi', icon: HeartHandshake, perm: 'donations.view' },
+      { to: '/rfm', label: 'Analisis Donatur RFM', icon: BarChart3, perm: 'rfm.view' },
       { to: '/email-reports', label: 'Email Laporan Donasi', icon: Send, perm: 'email_reports.view' },
     ],
   },

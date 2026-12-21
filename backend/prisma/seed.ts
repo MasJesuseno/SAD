@@ -35,6 +35,8 @@ const PERMISSIONS = [
   { code: 'donations.claim_anonymous', module: 'donations', description: 'Mengklaim/memindahkan donasi Hamba Allah ke donatur' },
   // Email Laporan Donasi
   { code: 'email_reports.view', module: 'email_reports', description: 'Akses menu Email Laporan Donasi (cari donatur, preview & kirim laporan email massal)' },
+  // Analisis Donatur RFM
+  { code: 'rfm.view', module: 'rfm', description: 'Akses menu Analisis Donatur RFM (skor Recency, Frequency, Monetary & segmen donatur)' },
   // Bank Mutations & Reconciliation
   { code: 'mutations.view', module: 'mutations', description: 'Melihat buku mutasi bank & status rekonsiliasi' },
   { code: 'mutations.import', module: 'mutations', description: 'Input/impor mutasi bank (CSV/manual)' },
@@ -82,7 +84,7 @@ const ROLES: Array<{
       'organization.view', 'employees.view', 'employees.manage',
       'masters.view', 'prospects.view', 'prospects.manage',
       'donors.view', 'donors.manage',
-      'email_reports.view',
+      'email_reports.view', 'rfm.view',
       'donations.view', 'donations.create', 'donations.manage',
       'donations.request_void', 'donations.approve_void', 'donations.settle', 'donations.claim_anonymous',
       'mutations.view', 'mutations.import', 'mutations.reconcile',
@@ -98,7 +100,7 @@ const ROLES: Array<{
     scopeLevel: ScopeLevel.BRANCH,
     permissions: [
       'dashboard.view', 'organization.view', 'masters.view', 'donors.view',
-      'email_reports.view',
+      'email_reports.view', 'rfm.view',
       'donations.view', 'donations.approve_void', 'audit.view',
       'attendance.self',
     ],
@@ -111,7 +113,7 @@ const ROLES: Array<{
     permissions: [
       'dashboard.view', 'reports.export',
       'organization.view', 'masters.view', 'donors.view',
-      'email_reports.view',
+      'email_reports.view', 'rfm.view',
       'donations.view', 'donations.create', 'donations.settle', 'donations.claim_anonymous',
       'mutations.view', 'mutations.import', 'mutations.reconcile',
       'deposits.view', 'deposits.verify',
@@ -141,7 +143,7 @@ const ROLES: Array<{
       'dashboard.view', 'organization.view', 'masters.view',
       'prospects.view', 'prospects.manage',
       'donors.view', 'donors.manage',
-      'email_reports.view',
+      'email_reports.view', 'rfm.view',
       'donations.view', 'donations.create', 'donations.request_void',
       'attendance.self',
     ],
@@ -154,7 +156,7 @@ const ROLES: Array<{
     permissions: [
       'dashboard.view', 'reports.export',
       'organization.view', 'employees.view', 'masters.view',
-      'donors.view', 'email_reports.view', 'donations.view', 'mutations.view', 'deposits.view', 'audit.view',
+      'donors.view', 'email_reports.view', 'rfm.view', 'donations.view', 'mutations.view', 'deposits.view', 'audit.view',
       'attendance.view',
     ],
   },

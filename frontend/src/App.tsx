@@ -22,6 +22,7 @@ import { RolesPage } from './pages/RolesPage';
 import { OrganizationSettingsPage } from './pages/OrganizationSettingsPage';
 import { EmailSettingsPage } from './pages/EmailSettingsPage';
 import { EmailReportsPage } from './pages/EmailReportsPage';
+import { RfmAnalysisPage } from './pages/RfmAnalysisPage';
 import { FundTypesPage } from './pages/FundTypesPage';
 import { CampaignsPage } from './pages/CampaignsPage';
 import { BankAccountsPage } from './pages/BankAccountsPage';
@@ -88,6 +89,14 @@ export default function App() {
                 element={
                   <RequirePermission perm="email_reports.view">
                     <EmailReportsPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="rfm"
+                element={
+                  <RequirePermission perm="rfm.view">
+                    <RfmAnalysisPage />
                   </RequirePermission>
                 }
               />

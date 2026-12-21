@@ -20,6 +20,7 @@ import mutationsRoutes from './modules/mutations/mutations.routes';
 import depositsRoutes from './modules/deposits/deposits.routes';
 import dashboardRoutes from './modules/dashboard/dashboard.routes';
 import emailReportsRoutes from './modules/email-reports/email-reports.routes';
+import rfmRoutes from './modules/rfm/rfm.routes';
 import attendanceRoutes from './modules/attendance/attendance.routes';
 import leavesRoutes from './modules/leaves/leaves.routes';
 
@@ -83,6 +84,7 @@ app.use('/api/mutations', mutationsRoutes);
 app.use('/api/deposits', depositsRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/email-reports', emailReportsRoutes);
+app.use('/api/rfm', rfmRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/leaves', leavesRoutes);
 
