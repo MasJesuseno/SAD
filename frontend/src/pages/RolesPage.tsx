@@ -46,6 +46,7 @@ export function RolesPage() {
   const [copyFromRoleId, setCopyFromRoleId] = useState('');
   const [showMenuPreview, setShowMenuPreview] = useState(false);
   const [roleInfoTarget, setRoleInfoTarget] = useState<any>(null);
+  const [roleUsersTarget, setRoleUsersTarget] = useState<any>(null);
   const [roleInfoForm, setRoleInfoForm] = useState({ code: '', name: '', description: '', scopeLevel: 'BRANCH' });
 
   const [newRoleForm, setNewRoleForm] = useState({
@@ -221,7 +222,14 @@ export function RolesPage() {
 
             <div className="mt-4 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-xs text-slate-500">
               <Users className="h-3.5 w-3.5" />
-              <span>Digunakan oleh <b>{r._count?.userRoles || 0}</b> akun user</span>
+              <button
+                type="button"
+                onClick={() => setRoleUsersTarget(r)}
+                className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left text-xs text-slate-500 hover:bg-orange-50 hover:text-orange-700"
+                title="Klik untuk melihat user"
+              >
+                <span>Digunakan oleh <b>{r._count?.userRoles || 0}</b> akun user</span>
+              </button>
             </div>
           </div>
         ))}
@@ -496,6 +504,39 @@ export function RolesPage() {
             <div className="flex justify-end gap-2">
               <button onClick={() => setRoleInfoTarget(null)} className="rounded-xl border px-4 py-2 text-sm">Batal</button>
               <button onClick={handleSaveRoleInfo} className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Simpan</button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={Boolean(roleUsersTarget)} title={roleUsersTarget ? `User dengan Role — ${roleUsersTarget.name}` : ''} onClose={() => setRoleUsersTarget(null)}>
+        {roleUsersTarget && (
+          <div className="space-y-3">
+            {(roleUsersTarget.userRoles || []).length === 0 ? (
+              <p className="text-sm text-slate-500">Belum ada akun user dengan role ini.</p>
+            ) : (
+              <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+                {(roleUsersTarget.userRoles || []).map((ur: any) => {
+                  const u = ur.user;
+                  const name = u?.employee?.fullName || u?.fullName || u?.username || 'User';
+                  return (
+                    <div key={ur.userId} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-slate-800">{name}</div>
+                        <div className="truncate text-xs text-slate-500">
+                          @{u?.username}{u?.employee?.nip ? ` · NIP ${u.employee.nip}` : ''}
+                        </div>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${u?.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
+                        {u?.isActive ? 'Aktif' : 'Nonaktif'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex justify-end">
+              <button onClick={() => setRoleUsersTarget(null)} className="rounded-xl border px-4 py-2 text-sm">Tutup</button>
             </div>
           </div>
         )}

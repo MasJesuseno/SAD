@@ -392,6 +392,19 @@ router.get('/roles', requirePermission('users.view'), async (_req, res, next) =>
       include: {
         rolePermissions: { include: { permission: true } },
         _count: { select: { userRoles: true } },
+        userRoles: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                username: true,
+                fullName: true,
+                isActive: true,
+                employee: { select: { fullName: true, nip: true } },
+              },
+            },
+          },
+        },
       },
       orderBy: { id: 'asc' },
     });
