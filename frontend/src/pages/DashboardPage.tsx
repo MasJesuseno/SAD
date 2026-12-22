@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BarChart,
@@ -17,6 +17,8 @@ import {
   Wallet,
   Building2,
   CalendarRange,
+  AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { formatDate, formatNumber, formatRupiah, todayIso } from '../utils/format';
@@ -78,9 +80,13 @@ export function DashboardPage() {
   const [dateTo, setDateTo] = useState(todayIso());
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const reqIdRef = useRef(0);
 
   const load = async (from = dateFrom, to = dateTo) => {
+    const reqId = ++reqIdRef.current;
     setLoading(true);
+    setError(null);
     try {
       const res = await api.get('/dashboard/summary', {
         params: {
@@ -88,9 +94,25 @@ export function DashboardPage() {
           ...(to ? { dateTo: to } : {}),
         },
       });
+      if (reqId !== reqIdRef.current) return;
       setData(res.data);
+    } catch (err: any) {
+      if (reqId !== reqIdRef.current) return;
+      const status = err?.response?.status;
+      const serverMsg = err?.response?.data?.message || err?.response?.data?.error;
+      if (status === 403) {
+        setError(serverMsg || 'Anda tidak memiliki izin (dashboard.view) untuk melihat Dashboard.');
+      } else if (serverMsg) {
+        setError(`${serverMsg}${status ? ` (HTTP ${status})` : ''}`);
+      } else if (status) {
+        setError(`Gagal memuat ringkasan penghimpunan dari server (HTTP ${status}).`);
+      } else {
+        setError('Tidak dapat terhubung ke server API. Periksa koneksi atau status layanan backend.');
+      }
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -181,8 +203,29 @@ export function DashboardPage() {
         </form>
       </div>
 
-      {loading || !data ? (
+      {loading ? (
         <div className="py-16 text-center text-sm text-slate-500">Memuat ringkasan penghimpunan...</div>
+      ) : error ? (
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center space-y-3">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-red-100 text-red-600">
+            <AlertTriangle className="h-5 w-5" />
+          </div>
+          <div className="space-y-1">
+            <div className="text-sm font-semibold text-red-900">Gagal Memuat Dashboard</div>
+            <p className="text-xs text-red-700">{error}</p>
+          </div>
+          <div>
+            <button
+              type="button"
+              onClick={() => load(dateFrom, dateTo)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Coba Lagi
+            </button>
+          </div>
+        </div>
+      ) : !data ? (
+        <div className="py-16 text-center text-sm text-slate-500">Data ringkasan penghimpunan belum tersedia.</div>
       ) : (
         <>
           {/* Alert Antrean Approval Void & Settle */}

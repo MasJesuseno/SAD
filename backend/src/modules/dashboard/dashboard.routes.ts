@@ -8,10 +8,9 @@ const router = Router();
 router.use(authenticate);
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const ACTIVE_STATUSES: DonationStatus[] = [
-  DonationStatus.NEW,
-  DonationStatus.REQUEST_SETTLE,
-  DonationStatus.SETTLE,
+const EXCLUDED_STATUSES: DonationStatus[] = [
+  DonationStatus.VOID,
+  DonationStatus.REQUEST_VOID,
 ];
 
 router.get('/summary', requirePermission('dashboard.view'), async (req, res, next) => {
@@ -41,7 +40,7 @@ router.get('/summary', requirePermission('dashboard.view'), async (req, res, nex
         : undefined;
 
     const donationWhere = {
-      status: { in: ACTIVE_STATUSES },
+      status: { notIn: EXCLUDED_STATUSES },
       ...(branchId ? { branchId } : {}),
       ...(dateFilter ? { donationDate: dateFilter } : {}),
     };
@@ -181,7 +180,7 @@ router.get('/summary', requirePermission('dashboard.view'), async (req, res, nex
       dateFrom && dateTo && (dateTo.getTime() - dateFrom.getTime()) / (1000 * 60 * 60 * 24) <= 550
     );
 
-    const conditions: string[] = [`status IN ('NEW', 'REQUEST_SETTLE', 'SETTLE', 'REQUEST_RECLASSIFY')`];
+    const conditions: string[] = [`status NOT IN ('VOID', 'REQUEST_VOID')`];
     const params: unknown[] = [];
     if (branchId) {
       conditions.push(`branchId = ?`);
