@@ -11,6 +11,9 @@ function money(n: any) {
 export function ReclassifyApprovalsPage() {
   const { hasPermission } = useAuth();
   const [status, setStatus] = useState('PENDING');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [donorSearch, setDonorSearch] = useState('');
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<any>(null);
@@ -19,7 +22,9 @@ export function ReclassifyApprovalsPage() {
   const load = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/donations/reclassify-requests', { params: { status } });
+      const res = await api.get('/donations/reclassify-requests', {
+        params: { status, dateFrom: dateFrom || undefined, dateTo: dateTo || undefined, donor: donorSearch || undefined },
+      });
       setItems(res.data);
     } catch {
       setItems([]);
@@ -71,6 +76,22 @@ export function ReclassifyApprovalsPage() {
             {s || 'Semua'}
           </button>
         ))}
+      </div>
+
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div>
+          <label className="block text-xs font-semibold text-slate-600">Tanggal Dari</label>
+          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="mt-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-600">Tanggal Sampai</label>
+          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="mt-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div className="flex-1 min-w-[200px]">
+          <label className="block text-xs font-semibold text-slate-600">Nama Donatur</label>
+          <input value={donorSearch} onChange={(e) => setDonorSearch(e.target.value)} placeholder="Cari nama donatur..." className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <button onClick={() => load()} className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">Terapkan</button>
       </div>
 
       {loading && <div className="text-sm text-slate-500">Memuat...</div>}

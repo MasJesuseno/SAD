@@ -911,7 +911,7 @@ router.post('/search', requirePermission('email_reports.view'), async (req, res,
       .parse(req.body);
 
     const branchId = getBranchFilter(req, body.branchId ?? undefined);
-    const activeStatuses = [DonationStatus.NEW, DonationStatus.REQUEST_SETTLE, DonationStatus.SETTLE];
+    const activeStatuses = [DonationStatus.NEW, DonationStatus.REQUEST_SETTLE, DonationStatus.SETTLE, DonationStatus.REQUEST_RECLASSIFY];
     const dateFrom = new Date(`${body.dateFrom}T00:00:00.000Z`);
     const dateTo = new Date(`${body.dateTo}T23:59:59.999Z`);
     const ftIds = body.fundTypeIds;
@@ -1485,7 +1485,7 @@ router.post(
         return;
       }
 
-      const activeStatuses = [DonationStatus.NEW, DonationStatus.REQUEST_SETTLE, DonationStatus.SETTLE];
+      const activeStatuses = [DonationStatus.NEW, DonationStatus.REQUEST_SETTLE, DonationStatus.SETTLE, DonationStatus.REQUEST_RECLASSIFY];
       const hasPeriod = Boolean(body.dateFrom && body.dateTo);
       const dateFrom = hasPeriod ? new Date(`${body.dateFrom}T00:00:00.000Z`) : undefined;
       const dateTo = hasPeriod ? new Date(`${body.dateTo}T23:59:59.999Z`) : undefined;
@@ -1603,7 +1603,7 @@ router.post('/batches', requirePermission('email_reports.view'), requirePermissi
       return;
     }
 
-    const activeStatuses = [DonationStatus.NEW, DonationStatus.REQUEST_SETTLE, DonationStatus.SETTLE];
+    const activeStatuses = [DonationStatus.NEW, DonationStatus.REQUEST_SETTLE, DonationStatus.SETTLE, DonationStatus.REQUEST_RECLASSIFY];
     const dateFrom = new Date(`${body.dateFrom}T00:00:00.000Z`);
     const dateTo = new Date(`${body.dateTo}T23:59:59.999Z`);
     const ftSet = body.fundTypeIds.length > 0 ? new Set(body.fundTypeIds) : null;

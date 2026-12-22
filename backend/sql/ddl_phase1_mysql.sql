@@ -483,7 +483,7 @@ CREATE TABLE `donations` (
     `voucherNumber` VARCHAR(60) NULL,
     `notes` VARCHAR(300) NULL,
     `isPublished` BOOLEAN NOT NULL DEFAULT false,
-    `status` ENUM('NEW', 'REQUEST_VOID', 'VOID', 'REQUEST_SETTLE', 'SETTLE') NOT NULL DEFAULT 'NEW',
+    `status` ENUM('NEW', 'REQUEST_VOID', 'VOID', 'REQUEST_SETTLE', 'SETTLE', 'REQUEST_RECLASSIFY') NOT NULL DEFAULT 'NEW',
     `createdById` INTEGER NULL,
     `voidReason` VARCHAR(300) NULL,
     `voidRequestedById` INTEGER NULL,

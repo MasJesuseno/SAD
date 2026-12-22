@@ -203,7 +203,7 @@ router.get('/:id', requirePermission('donors.view'), async (req, res, next) => {
           }
         : undefined;
 
-    const activeStatuses = [DonationStatus.NEW, DonationStatus.REQUEST_SETTLE, DonationStatus.SETTLE];
+    const activeStatuses = [DonationStatus.NEW, DonationStatus.REQUEST_SETTLE, DonationStatus.SETTLE, DonationStatus.REQUEST_RECLASSIFY];
 
     const filteredDonationWhere = {
       donorId: id,

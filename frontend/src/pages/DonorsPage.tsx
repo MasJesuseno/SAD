@@ -27,6 +27,7 @@ const DONATION_STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   VOID: { label: 'VOID', cls: 'bg-red-100 text-red-700' },
   REQUEST_SETTLE: { label: 'REQUEST SETTLE', cls: 'bg-indigo-100 text-indigo-800' },
   SETTLE: { label: 'SETTLE', cls: 'bg-emerald-100 text-emerald-700' },
+  REQUEST_RECLASSIFY: { label: 'Menunggu Approval RikLas', cls: 'bg-purple-100 text-purple-800' },
 };
 
 const EMPTY_DONOR_FORM = {

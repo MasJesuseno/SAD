@@ -785,6 +785,7 @@ enum DonationStatus {
   VOID
   REQUEST_SETTLE
   SETTLE
+  REQUEST_RECLASSIFY
 }
 
 enum MutationClassification {
@@ -1247,6 +1248,7 @@ model DonationReclassifyRequest {
   donationId     Int
   newFundTypeId  Int
   reason         String   @db.VarChar(300)
+  previousStatus String?  @db.VarChar(20)
   status         String   @default("PENDING") @db.VarChar(20)
   requestedById  Int?
   approvedById   Int?

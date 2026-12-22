@@ -181,7 +181,7 @@ router.get('/summary', requirePermission('dashboard.view'), async (req, res, nex
       dateFrom && dateTo && (dateTo.getTime() - dateFrom.getTime()) / (1000 * 60 * 60 * 24) <= 550
     );
 
-    const conditions: string[] = [`status IN ('NEW', 'REQUEST_SETTLE', 'SETTLE')`];
+    const conditions: string[] = [`status IN ('NEW', 'REQUEST_SETTLE', 'SETTLE', 'REQUEST_RECLASSIFY')`];
     const params: unknown[] = [];
     if (branchId) {
       conditions.push(`branchId = ?`);

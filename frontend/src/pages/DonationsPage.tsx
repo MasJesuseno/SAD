@@ -24,6 +24,7 @@ const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   VOID: { label: 'VOID', cls: 'bg-red-100 text-red-700' },
   REQUEST_SETTLE: { label: 'REQUEST SETTLE', cls: 'bg-indigo-100 text-indigo-800' },
   SETTLE: { label: 'SETTLE', cls: 'bg-emerald-100 text-emerald-700' },
+  REQUEST_RECLASSIFY: { label: 'Menunggu Approval RikLas', cls: 'bg-purple-100 text-purple-800' },
 };
 
 export function DonationsPage() {
@@ -37,6 +38,7 @@ export function DonationsPage() {
     VOID: 0,
     REQUEST_SETTLE: 0,
     SETTLE: 0,
+    REQUEST_RECLASSIFY: 0,
   });
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -378,6 +380,7 @@ export function DonationsPage() {
           { key: 'NEW', label: 'NEW', count: statusCounts.NEW || 0 },
           { key: 'REQUEST_VOID', label: 'REQUEST VOID', count: statusCounts.REQUEST_VOID || 0 },
           { key: 'REQUEST_SETTLE', label: 'REQUEST SETTLE', count: statusCounts.REQUEST_SETTLE || 0 },
+          { key: 'REQUEST_RECLASSIFY', label: 'Menunggu Approval RikLas', count: statusCounts.REQUEST_RECLASSIFY || 0 },
           { key: 'SETTLE', label: 'SETTLE', count: statusCounts.SETTLE || 0 },
           { key: 'VOID', label: 'VOID', count: statusCounts.VOID || 0 },
         ].map((pill) => {
@@ -770,7 +773,7 @@ export function DonationsPage() {
                             </button>
                           )}
 
-                          {!isVoid && hasPermission('donations.view') && (
+                          {!isVoid && d.status !== 'REQUEST_RECLASSIFY' && hasPermission('donations.view') && (
                             <button
                               onClick={() => {
                                 setReclassifyTarget(d);

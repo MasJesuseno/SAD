@@ -162,7 +162,7 @@ export async function generateDonorStatementPdf(
         }
       : undefined;
 
-  const activeStatuses = [DonationStatus.NEW, DonationStatus.REQUEST_SETTLE, DonationStatus.SETTLE];
+  const activeStatuses = [DonationStatus.NEW, DonationStatus.REQUEST_SETTLE, DonationStatus.SETTLE, DonationStatus.REQUEST_RECLASSIFY];
 
   const [org, donor, donations] = await Promise.all([
     prisma.organizationSetting.findUnique({ where: { id: 1 } }),

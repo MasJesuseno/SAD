@@ -20,6 +20,7 @@ export const ACTIVE_DONATION_STATUSES: DonationStatus[] = [
   DonationStatus.NEW,
   DonationStatus.REQUEST_SETTLE,
   DonationStatus.SETTLE,
+  DonationStatus.REQUEST_RECLASSIFY,
 ];
 
 function buildDonationSearchOr(search: string) {
@@ -155,6 +156,7 @@ router.get('/', requirePermission('donations.view'), async (req, res, next) => {
       VOID: 0,
       REQUEST_SETTLE: 0,
       SETTLE: 0,
+      REQUEST_RECLASSIFY: 0,
     };
     for (const g of statusGroups) {
       statusCounts[g.status] = g._count.id;
@@ -834,15 +836,34 @@ router.post('/:id/reclassify-requests', requirePermission('donations.view'), asy
       res.status(400).json({ message: 'Donasi VOID tidak dapat direklasifikasi' });
       return;
     }
+    if (donation.status === DonationStatus.REQUEST_RECLASSIFY) {
+      res.status(400).json({ message: 'Donasi sedang menunggu approval reklasifikasi' });
+      return;
+    }
+    const pending = await prisma.donationReclassifyRequest.findFirst({
+      where: { donationId: id, status: 'PENDING' },
+    });
+    if (pending) {
+      res.status(400).json({ message: 'Donasi sedang menunggu approval reklasifikasi' });
+      return;
+    }
     await prisma.fundType.findUniqueOrThrow({ where: { id: body.newFundTypeId } });
 
-    const created = await prisma.donationReclassifyRequest.create({
-      data: {
-        donationId: id,
-        newFundTypeId: body.newFundTypeId,
-        reason: body.reason,
-        requestedById: req.user!.id,
-      },
+    const created = await prisma.$transaction(async (tx) => {
+      const reqCreated = await tx.donationReclassifyRequest.create({
+        data: {
+          donationId: id,
+          newFundTypeId: body.newFundTypeId,
+          reason: body.reason,
+          requestedById: req.user!.id,
+          previousStatus: donation.status,
+        },
+      });
+      await tx.donation.update({
+        where: { id },
+        data: { status: DonationStatus.REQUEST_RECLASSIFY },
+      });
+      return reqCreated;
     });
     await recordAudit({
       req,
@@ -860,9 +881,23 @@ router.post('/:id/reclassify-requests', requirePermission('donations.view'), asy
 // ---------- DAFTAR PENGAJUAN REKLASIFIKASI (KEUANGAN) ----------
 router.get('/reclassify-requests', requirePermission('journal.post'), async (req, res, next) => {
   try {
-    const status = req.query.status ? String(req.query.status) : 'PENDING';
+    const status = req.query.status !== undefined ? String(req.query.status) : 'PENDING';
+    const dateFromStr = req.query.dateFrom ? String(req.query.dateFrom).trim() : '';
+    const dateToStr = req.query.dateTo ? String(req.query.dateTo).trim() : '';
+    const donorSearch = req.query.donor ? String(req.query.donor).trim() : '';
+    const dateFrom = dateFromStr ? new Date(`${dateFromStr}T00:00:00.000Z`) : undefined;
+    const dateTo = dateToStr ? new Date(`${dateToStr}T23:59:59.999Z`) : undefined;
+
+    const where: any = {};
+    if (status !== '') where.status = status;
+    if (dateFrom || dateTo) {
+      where.createdAt = {
+        ...(dateFrom ? { gte: dateFrom } : {}),
+        ...(dateTo ? { lte: dateTo } : {}),
+      };
+    }
     const items = await prisma.donationReclassifyRequest.findMany({
-      where: status ? { status } : {},
+      where,
       orderBy: { createdAt: 'desc' },
     });
     const donationIds = [...new Set(items.map((r) => r.donationId))];
@@ -876,8 +911,20 @@ router.get('/reclassify-requests', requirePermission('journal.post'), async (req
     ]);
     const donationMap = new Map(donations.map((d) => [d.id, d]));
     const fundTypeMap = new Map(fundTypes.map((f) => [f.id, f]));
+
+    let filteredItems = items;
+    if (donorSearch) {
+      const q = donorSearch.toLowerCase();
+      filteredItems = items.filter((r) => {
+        const d = donationMap.get(r.donationId);
+        if (!d) return false;
+        if (d.isAnonymous) return 'hamba allah'.includes(q) || q.includes('hamba') || q.includes('anonim');
+        return (d.donor?.name || '').toLowerCase().includes(q);
+      });
+    }
+
     res.json(
-      items.map((r) => ({
+      filteredItems.map((r) => ({
         ...r,
         donation: donationMap.get(r.donationId) || null,
         newFundType: fundTypeMap.get(r.newFundTypeId) || null,
@@ -956,6 +1003,11 @@ router.post('/reclassify-requests/:id/approve', requirePermission('journal.post'
       data: { fundTypeId: request.newFundTypeId },
     });
 
+    await prisma.donation.update({
+      where: { id: donation.id },
+      data: { status: (request.previousStatus as DonationStatus) || DonationStatus.NEW },
+    });
+
     await prisma.donationReclassifyRequest.update({
       where: { id },
       data: { status: 'APPROVED', approvedById: req.user!.id, approvedAt: new Date() },
@@ -984,6 +1036,10 @@ router.post('/reclassify-requests/:id/reject', requirePermission('journal.post')
       res.status(400).json({ message: 'Pengajuan sudah diproses' });
       return;
     }
+    await prisma.donation.update({
+      where: { id: request.donationId },
+      data: { status: (request.previousStatus as DonationStatus) || DonationStatus.NEW },
+    });
     await prisma.donationReclassifyRequest.update({
       where: { id },
       data: { status: 'REJECTED', approvedById: req.user!.id, approvedAt: new Date(), rejectionReason: body.notes },
