@@ -43,6 +43,8 @@ import {
   ClipboardCheck,
   CalendarDays,
   BarChart3,
+  ChevronDown,
+  Calculator,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useBranding } from '../context/BrandingContext';
@@ -54,6 +56,7 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   perm?: string;
+  end?: boolean;
 }
 
 const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
@@ -77,8 +80,17 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       { to: '/donors', label: 'Data Donatur', icon: Users, perm: 'donors.view' },
       { to: '/donations', label: 'Transaksi Donasi', icon: HeartHandshake, perm: 'donations.view' },
+      { to: '/donation-confirmations', label: 'Konfirmasi Donasi', icon: ClipboardCheck, perm: 'donations.view' },
       { to: '/rfm', label: 'Analisis Donatur RFM', icon: BarChart3, perm: 'rfm.view' },
       { to: '/email-reports', label: 'Email Laporan Donasi dan Campaign', icon: Send, perm: 'email_reports.view' },
+    ],
+  },
+  {
+    title: 'SOSMED',
+    items: [
+      { to: '/social-media-terms', label: 'Syarat & Ketentuan', icon: BookOpen, perm: undefined },
+      { to: '/social-media-accounts', label: 'Setting Akun SosMed', icon: Smartphone, perm: 'masters.view' },
+      { to: '/social-media-messages', label: 'Pesan Dari Sosmed', icon: Mail, perm: 'masters.view' },
     ],
   },
   {
@@ -86,6 +98,21 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       { to: '/mutations', label: 'Mutasi Bank & Rekonsiliasi', icon: Landmark, perm: 'mutations.view' },
       { to: '/deposits', label: 'Setoran Tunai Kasir', icon: Wallet, perm: 'deposits.view' },
+    ],
+  },
+  {
+    title: 'FINANCE',
+    items: [
+      { to: '/finance/coa', label: 'Setting COA', icon: BookOpen, perm: 'finance.view' },
+      { to: '/finance/journals', label: 'Daftar Jurnal', icon: ClipboardList, perm: 'finance.view' },
+      { to: '/finance/ledger', label: 'Buku Besar', icon: Calculator, perm: 'finance.view' },
+      { to: '/finance/opening-balances', label: 'Setting Saldo Awal', icon: Wallet, perm: 'finance.view' },
+      { to: '/finance/reports', label: 'Laporan LAZ', icon: BarChart3, perm: 'finance.view', end: true },
+      { to: '/finance/reports/balance-sheet', label: 'Neraca', icon: BarChart3, perm: 'finance.view' },
+      { to: '/finance/reports/income', label: 'Penghasilan Komprehensif', icon: BarChart3, perm: 'finance.view' },
+      { to: '/finance/reports/cash-flow', label: 'Arus Kas', icon: BarChart3, perm: 'finance.view' },
+      { to: '/finance/reports/receipts', label: 'Rincian Penerimaan', icon: BarChart3, perm: 'finance.view' },
+      { to: '/finance/reclassify-requests', label: 'Approval Reklasifikasi', icon: ClipboardList, perm: 'journal.post' },
     ],
   },
   {
@@ -181,6 +208,24 @@ export function Layout() {
   const [clock, setClock] = useState(() =>
     new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
   );
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('menu.collapsedGroups') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const toggleGroup = (title: string) => {
+    setCollapsedGroups((prev) => {
+      const next = { ...prev, [title]: !prev[title] };
+      try {
+        localStorage.setItem('menu.collapsedGroups', JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }
 
   useEffect(() => {
     api.get('/version').then((res) => setVersionInfo(res.data)).catch(() => {});
@@ -292,17 +337,27 @@ export function Layout() {
           {NAV_GROUPS.map((group) => {
             const visible = group.items.filter((it) => !it.perm || hasPermission(it.perm));
             if (visible.length === 0) return null;
+            const collapsed = !!collapsedGroups[group.title];
             return (
               <div key={group.title}>
-                <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-orange-900/45">
-                  {group.title}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.title)}
+                  className="mb-1.5 flex w-full items-center justify-between px-3 text-[11px] font-semibold uppercase tracking-wider text-orange-900/45 hover:text-orange-900"
+                  aria-expanded={!collapsed}
+                >
+                  <span>{group.title}</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${collapsed ? '-rotate-90' : ''}`}
+                  />
+                </button>
+                {!collapsed && (
                 <div className="space-y-0.5">
                   {visible.map((item) => (
                     <NavLink
                       key={item.to}
                       to={item.to}
-                      end={item.to === '/' || item.to === '/attendance' || item.to === '/leave'}
+                      end={item.end || item.to === '/' || item.to === '/attendance' || item.to === '/leave'}
                       onClick={() => setSidebarOpen(false)}
                       className={({ isActive }) =>
                         `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
@@ -317,6 +372,7 @@ export function Layout() {
                     </NavLink>
                   ))}
                 </div>
+                )}
               </div>
             );
           })}
@@ -416,11 +472,21 @@ export function Layout() {
             {NAV_GROUPS.map((group, gi) => {
               const visible = group.items.filter((it) => !it.perm || hasPermission(it.perm));
               if (visible.length === 0) return null;
+              const collapsed = !!collapsedGroups[group.title];
               return (
                 <div key={group.title} className="mb-5">
-                  <div className="mb-2.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    {group.title}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.title)}
+                    className="mb-2.5 flex w-full items-center justify-between px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+                    aria-expanded={!collapsed}
+                  >
+                    <span>{group.title}</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${collapsed ? '-rotate-90' : ''}`}
+                    />
+                  </button>
+                  {!collapsed && (
                   <div className="grid grid-cols-4 gap-x-2 gap-y-4">
                     {visible.map((item, idx) => {
                       const tone = ICON_TONES[(gi + idx) % ICON_TONES.length];
@@ -428,7 +494,7 @@ export function Layout() {
                         <NavLink
                           key={item.to}
                           to={item.to}
-                          end={item.to === '/' || item.to === '/attendance' || item.to === '/leave'}
+                          end={item.end || item.to === '/' || item.to === '/attendance' || item.to === '/leave'}
                           onClick={() => setSidebarOpen(false)}
                           className="flex flex-col items-center gap-1.5"
                         >
@@ -450,6 +516,7 @@ export function Layout() {
                       );
                     })}
                   </div>
+                  )}
                 </div>
               );
             })}

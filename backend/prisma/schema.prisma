@@ -111,6 +111,7 @@ model Branch {
   donations             Donation[]
   cashDeposits          CashDeposit[]
   donationConfirmations DonationConfirmation[]
+  socialMediaAccounts   SocialMediaAccount[]
   attendances           Attendance[]
   leaveRequests         LeaveRequest[]
 
@@ -319,6 +320,8 @@ model User {
   auditLogs          AuditLog[]
   reviewedAttendances Attendance[]                 @relation("AttendancePermitReviewedBy")
   reviewedLeaveRequests LeaveRequest[]              @relation("LeaveRequestReviewedBy")
+  createdJournalEntries JournalEntry[]            @relation("JournalCreatedBy")
+  postedJournalEntries  JournalEntry[]            @relation("JournalPostedBy")
 
   @@index([currentBranchId])
   @@index([currentCounterId])
@@ -515,6 +518,8 @@ model FundType {
   name        String   @db.VarChar(120)
   category    String   @db.VarChar(40) // ZAKAT, INFAQ, WAKAF, KEMANUSIAAN, QURBAN, CSR, NON_HALAL
   description String?  @db.VarChar(250)
+  coaAccountId Int?
+  coaAccount   CoaAccount? @relation("FundTypeCoa", fields: [coaAccountId], references: [id])
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -550,13 +555,16 @@ model Campaign {
 }
 
 model PaymentChannel {
-  id       Int                 @id @default(autoincrement())
-  code     String              @unique @db.VarChar(40)
-  name     String              @db.VarChar(100)
-  group    PaymentChannelGroup @default(BANK)
-  isActive Boolean             @default(true)
+  id           Int                 @id @default(autoincrement())
+  code         String              @unique @db.VarChar(40)
+  name         String              @db.VarChar(100)
+  group        PaymentChannelGroup @default(BANK)
+  coaAccountId Int?
+  coaAccount   CoaAccount?         @relation("PaymentChannelCoa", fields: [coaAccountId], references: [id])
+  isActive     Boolean             @default(true)
 
   donations Donation[]
+  donationConfirmations DonationConfirmation[]
 
   @@map("payment_channels")
 }
@@ -569,6 +577,7 @@ model BankAccount {
   accountHolder     String   @default("LAZISMU") @db.VarChar(150)
   currency          String   @default("IDR") @db.VarChar(10)
   defaultFundTypeId Int?
+  coaAccountId      Int?
   legacyViaIds      String?  @db.VarChar(120)
   isActive          Boolean  @default(true)
   createdAt         DateTime @default(now())
@@ -576,6 +585,7 @@ model BankAccount {
 
   branch                Branch                 @relation(fields: [branchId], references: [id])
   defaultFundType       FundType?              @relation("BankAccountDefaultFundType", fields: [defaultFundTypeId], references: [id])
+  coaAccount            CoaAccount?            @relation("BankAccountCoa", fields: [coaAccountId], references: [id])
   donations             Donation[]
   bankMutations         BankMutation[]
   cashDeposits          CashDeposit[]
@@ -799,9 +809,9 @@ enum CashDepositStatus {
 }
 
 enum ConfirmationStatus {
-  PENDING
-  APPROVED
-  REJECTED
+  BARU
+  PROSES
+  CLOSE
 }
 
 model Donation {
@@ -852,6 +862,7 @@ model Donation {
   mutationAllocations DonationMutationAllocation[]
   cashDepositItem     CashDepositItem?
   confirmation        DonationConfirmation?
+  journalEntries      JournalEntry[]
 
   @@index([branchId, donationDate])
   @@index([counterId, donationDate])
@@ -974,18 +985,29 @@ model CashDepositItem {
 model DonationConfirmation {
   id               Int                @id @default(autoincrement())
   confirmationCode String             @unique @db.VarChar(40)
+  inputDate        DateTime           @default(now())
   branchId         Int
   donorId          Int?
   donorName        String             @db.VarChar(150)
   phone            String?            @db.VarChar(40)
   email            String?            @db.VarChar(120)
+  homeAddress      String?            @db.VarChar(400)
+  homeCity         String?            @db.VarChar(100)
+  homeProvince     String?            @db.VarChar(100)
+  npwz             String?            @db.VarChar(60)
   transferDate     DateTime
   amount           Decimal            @db.Decimal(18, 2)
   fundTypeId       Int?
+  paymentChannelId Int?
   bankAccountId    Int?
+  createdById      Int?
+  paymentChannel   PaymentChannel? @relation(fields: [paymentChannelId], references: [id])
   proofFileUrl     String?            @db.VarChar(300)
-  notes            String?            @db.VarChar(300)
-  status           ConfirmationStatus @default(PENDING)
+  proofFileName    String?            @db.VarChar(255)
+  notes            String?            @db.VarChar(500)
+  confirmationVia  String?            @db.VarChar(50)
+  staffNotes       String?            @db.VarChar(500)
+  status           ConfirmationStatus @default(BARU)
   linkedDonationId Int?               @unique
   reviewedById     Int?
   reviewedAt       DateTime?
@@ -1133,4 +1155,146 @@ model EmailSegment {
   updatedAt    DateTime @updatedAt
 
   @@map("email_segments")
+}
+
+// ============================================================
+// 8. AKUNTANSI: COA & JURNAL
+// ============================================================
+
+enum CoaAccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum JournalStatus {
+  DRAFT
+  POSTED
+  VOIDED
+}
+
+model CoaAccount {
+  id            Int             @id @default(autoincrement())
+  code          String          @unique @db.VarChar(30)
+  name          String          @db.VarChar(150)
+  type          CoaAccountType
+  normalBalance String          @default("DEBIT") @db.VarChar(10) // DEBIT / CREDIT
+  parentId      Int?
+  parent        CoaAccount?     @relation("CoaParent", fields: [parentId], references: [id])
+  children      CoaAccount[]    @relation("CoaParent")
+  description   String?         @db.VarChar(250)
+  isActive      Boolean         @default(true)
+  openingBalance Decimal        @default(0) @db.Decimal(18, 2)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  journalLines      JournalLine[]
+  fundTypes         FundType[]       @relation("FundTypeCoa")
+  paymentChannels   PaymentChannel[] @relation("PaymentChannelCoa")
+  bankAccounts      BankAccount[]    @relation("BankAccountCoa")
+
+  @@index([parentId])
+  @@index([type])
+  @@map("coa_accounts")
+}
+
+model JournalEntry {
+  id           Int            @id @default(autoincrement())
+  entryNumber  String         @unique @db.VarChar(40)
+  entryDate    DateTime
+  description  String?        @db.VarChar(300)
+  status       JournalStatus  @default(DRAFT)
+  sourceType   String?        @db.VarChar(40) // DONATION, MUTATION, MANUAL, VOID
+  sourceId     Int?
+  donationId   Int?
+  donation     Donation?      @relation(fields: [donationId], references: [id])
+  createdById  Int?
+  createdBy    User?          @relation("JournalCreatedBy", fields: [createdById], references: [id])
+  postedById   Int?
+  postedBy     User?          @relation("JournalPostedBy", fields: [postedById], references: [id])
+  postedAt     DateTime?
+  voidedAt     DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  lines        JournalLine[]
+
+  @@index([entryDate])
+  @@index([status])
+  @@index([donationId])
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id             Int          @id @default(autoincrement())
+  journalEntryId Int
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  coaAccountId   Int
+  coaAccount     CoaAccount   @relation(fields: [coaAccountId], references: [id])
+  debit          Decimal      @default(0) @db.Decimal(18, 2)
+  credit         Decimal      @default(0) @db.Decimal(18, 2)
+  description    String?      @db.VarChar(250)
+
+  @@index([journalEntryId])
+  @@index([coaAccountId])
+  @@map("journal_lines")
+}
+
+model DonationReclassifyRequest {
+  id             Int      @id @default(autoincrement())
+  donationId     Int
+  newFundTypeId  Int
+  reason         String   @db.VarChar(300)
+  status         String   @default("PENDING") @db.VarChar(20)
+  requestedById  Int?
+  approvedById   Int?
+  approvedAt     DateTime?
+  rejectionReason String? @db.VarChar(300)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([donationId])
+  @@index([status])
+  @@map("donation_reclassify_requests")
+}
+
+model SocialMediaAccount {
+  id            Int      @id @default(autoincrement())
+  branchId      Int
+  platform      String   @db.VarChar(40)
+  accountName   String   @db.VarChar(150)
+  accountLink   String?  @db.VarChar(300)
+  username      String?  @db.VarChar(150)
+  accessToken   String?  @db.VarChar(500)
+  webhookSecret String?  @db.VarChar(200)
+  isActive      Boolean  @default(true)
+  notes         String?  @db.VarChar(300)
+  createdById   Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  branch   Branch @relation(fields: [branchId], references: [id])
+  messages SocialMediaMessage[]
+
+  @@index([branchId, platform])
+  @@map("social_media_accounts")
+}
+
+model SocialMediaMessage {
+  id           Int      @id @default(autoincrement())
+  accountId    Int?
+  platform     String   @db.VarChar(40)
+  senderName   String?  @db.VarChar(150)
+  senderHandle  String?  @db.VarChar(150)
+  messageText  String   @db.Text
+  receivedAt   DateTime @default(now())
+  status       String   @default("BARU") @db.VarChar(20)
+  createdAt    DateTime @default(now())
+
+  account SocialMediaAccount? @relation(fields: [accountId], references: [id])
+
+  @@index([platform, receivedAt])
+  @@map("social_media_messages")
 }

@@ -24,6 +24,20 @@ import { EmailSettingsPage } from './pages/EmailSettingsPage';
 import { EmailReportsPage } from './pages/EmailReportsPage';
 import { RfmAnalysisPage } from './pages/RfmAnalysisPage';
 import { FundTypesPage } from './pages/FundTypesPage';
+import { CoaPage } from './pages/CoaPage';
+import { JournalsPage } from './pages/JournalsPage';
+import { LedgerPage } from './pages/LedgerPage';
+import { OpeningBalancesPage } from './pages/OpeningBalancesPage';
+import { LazReportsPage } from './pages/LazReportsPage';
+import { BalanceSheetPage } from './pages/BalanceSheetPage';
+import { IncomeStatementPage } from './pages/IncomeStatementPage';
+import { CashFlowPage } from './pages/CashFlowPage';
+import { ReceiptsByFundTypePage } from './pages/ReceiptsByFundTypePage';
+import { ReclassifyApprovalsPage } from './pages/ReclassifyApprovalsPage';
+import { DonationConfirmationsPage } from './pages/DonationConfirmationsPage';
+import { SocialMediaAccountsPage } from './pages/SocialMediaAccountsPage';
+import { SocialMediaTermsPage } from './pages/SocialMediaTermsPage';
+import { SocialMediaMessagesPage } from './pages/SocialMediaMessagesPage';
 import { CampaignsPage } from './pages/CampaignsPage';
 import { BankAccountsPage } from './pages/BankAccountsPage';
 import { PaymentChannelsPage } from './pages/PaymentChannelsPage';
@@ -83,7 +97,11 @@ export default function App() {
               <Route path="family" element={<FamilyPage />} />
               <Route path="donors" element={<DonorsPage />} />
               <Route path="prospects" element={<ProspectsPage />} />
-              <Route path="donations" element={<DonationsPage />} />
+                             <Route path="donations" element={<DonationsPage />} />
+               <Route path="donation-confirmations" element={<RequirePermission perm="donations.view"><DonationConfirmationsPage /></RequirePermission>} />
+              <Route path="social-media-terms" element={<SocialMediaTermsPage />} />
+              <Route path="social-media-accounts" element={<RequirePermission perm="masters.view"><SocialMediaAccountsPage /></RequirePermission>} />
+              <Route path="social-media-messages" element={<RequirePermission perm="masters.view"><SocialMediaMessagesPage /></RequirePermission>} />
               <Route
                 path="email-reports"
                 element={
@@ -177,6 +195,86 @@ export default function App() {
               />
               <Route path="masters" element={<Navigate to="/masters/fund-types" replace />} />
               <Route path="masters/fund-types" element={<FundTypesPage />} />
+              <Route
+                path="finance/coa"
+                element={
+                  <RequirePermission perm="finance.view">
+                    <CoaPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="finance/journals"
+                element={
+                  <RequirePermission perm="finance.view">
+                    <JournalsPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="finance/ledger"
+                element={
+                  <RequirePermission perm="finance.view">
+                    <LedgerPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="finance/opening-balances"
+                element={
+                  <RequirePermission perm="finance.view">
+                    <OpeningBalancesPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="finance/reports"
+                element={
+                  <RequirePermission perm="finance.view">
+                    <LazReportsPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="finance/reports/balance-sheet"
+                element={
+                  <RequirePermission perm="finance.view">
+                    <BalanceSheetPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="finance/reports/income"
+                element={
+                  <RequirePermission perm="finance.view">
+                    <IncomeStatementPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="finance/reports/cash-flow"
+                element={
+                  <RequirePermission perm="finance.view">
+                    <CashFlowPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="finance/reports/receipts"
+                element={
+                  <RequirePermission perm="finance.view">
+                    <ReceiptsByFundTypePage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="finance/reclassify-requests"
+                element={
+                  <RequirePermission perm="journal.post">
+                    <ReclassifyApprovalsPage />
+                  </RequirePermission>
+                }
+              />
               <Route path="masters/campaigns" element={<CampaignsPage />} />
               <Route path="masters/bank-accounts" element={<BankAccountsPage />} />
               <Route path="masters/payment-channels" element={<PaymentChannelsPage />} />

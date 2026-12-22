@@ -11,6 +11,7 @@ import { prisma } from '../../config/prisma';
 import { authenticate, getBranchFilter, isOwnDataOnly, requirePermission } from '../../middleware/auth';
 import { recordAudit } from '../../middleware/audit';
 import { formatRupiah, generateReceiptNumber } from '../../utils/helpers';
+import { ensureDonationJournal } from '../../utils/donationJournal';
 
 const router = Router();
 router.use(authenticate);
@@ -212,6 +213,15 @@ router.post('/:id/verify', requirePermission('deposits.verify'), async (req, res
       }
       return dep;
     });
+
+    // Pastikan jurnal akuntansi ada untuk setiap donasi dalam batch
+    for (const it of existing.items) {
+      try {
+        await ensureDonationJournal(it.donationId, req.user!.id);
+      } catch (e) {
+        console.error('ensure journal failed:', e);
+      }
+    }
 
     await recordAudit({
       req,

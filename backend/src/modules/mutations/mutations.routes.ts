@@ -7,6 +7,7 @@ import { prisma } from '../../config/prisma';
 import { authenticate, getBranchFilter, requireAnyPermission, requirePermission } from '../../middleware/auth';
 import { recordAudit } from '../../middleware/audit';
 import { formatRupiah, generateReceiptNumber, parsePagination, parseSimpleCsv } from '../../utils/helpers';
+import { ensureDonationJournal } from '../../utils/donationJournal';
 import { sendExcelWorkbook } from '../../utils/excelExport';
 
 const router = Router();
@@ -1010,6 +1011,7 @@ router.post('/bulk-allocate', requirePermission('mutations.reconcile'), async (r
           await recalcMutationStatus(tx, mut.id);
           return {
             status: 'MATCHED' as const,
+            donationId: createdDon.id,
             receiptNumber: createdDon.receiptNumber,
             amount: remaining,
           };
@@ -1018,6 +1020,9 @@ router.post('/bulk-allocate', requirePermission('mutations.reconcile'), async (r
         if (outcome.status === 'MATCHED') {
           matchedCount++;
           totalAmount += outcome.amount || 0;
+          if ((outcome as any).donationId) {
+            await ensureDonationJournal((outcome as any).donationId, req.user!.id);
+          }
           results.push({
             mutationId: row.mutationId,
             status: 'MATCHED',
@@ -1108,6 +1113,7 @@ router.post('/:id/allocate', requirePermission('mutations.reconcile'), async (re
       where: { code: 'BANK_TRANSFER' },
     });
 
+    let createdNewDonationId: number | null = null;
     const updatedMut = await prisma.$transaction(async (tx) => {
       let targetDonationId = body.donationId;
 
@@ -1142,6 +1148,7 @@ router.post('/:id/allocate', requirePermission('mutations.reconcile'), async (re
           },
         });
         targetDonationId = createdDon.id;
+        createdNewDonationId = createdDon.id;
       }
 
       await tx.donationMutationAllocation.create({
@@ -1173,6 +1180,10 @@ router.post('/:id/allocate', requirePermission('mutations.reconcile'), async (re
 
       return recalcMutationStatus(tx, mutationId);
     });
+
+    if (createdNewDonationId) {
+      await ensureDonationJournal(createdNewDonationId, req.user!.id);
+    }
 
     await recordAudit({
       req,
@@ -1257,6 +1268,8 @@ router.post('/:id/assign-anonymous', requirePermission('mutations.reconcile'), a
       const updatedMut = await recalcMutationStatus(tx, mutationId);
       return { mutation: updatedMut, donation: anonDonation };
     });
+
+    await ensureDonationJournal(result.donation.id, req.user!.id);
 
     await recordAudit({
       req,
@@ -1412,6 +1425,10 @@ router.post('/:id/settle', requirePermission('donations.settle'), async (req, re
         },
       });
     });
+
+    for (const al of activeAllocs) {
+      await ensureDonationJournal(al.donation.id, req.user!.id);
+    }
 
     await recordAudit({
       req,

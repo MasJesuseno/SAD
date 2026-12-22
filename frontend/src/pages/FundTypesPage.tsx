@@ -9,22 +9,33 @@ const CATEGORIES = ['ZAKAT', 'INFAQ', 'WAKAF', 'KEMANUSIAAN', 'QURBAN', 'CSR', '
 export function FundTypesPage() {
   const { hasPermission } = useAuth();
   const [items, setItems] = useState<any[]>([]);
+  const [coaAccounts, setCoaAccounts] = useState<any[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
-  const [form, setForm] = useState({ code: '', name: '', category: 'ZAKAT', description: '', isActive: true });
+  const [form, setForm] = useState({ code: '', name: '', category: 'ZAKAT', description: '', coaAccountId: '', isActive: true });
 
   const load = async () => {
     const res = await api.get('/masters/fund-types');
     setItems(res.data);
   };
 
+  const loadCoa = async () => {
+    try {
+      const res = await api.get('/finance/coa');
+      setCoaAccounts(res.data.filter((c: any) => c.isActive && c.type === 'REVENUE'));
+    } catch {
+      setCoaAccounts([]);
+    }
+  };
+
   useEffect(() => {
     load();
+    loadCoa();
   }, []);
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ code: '', name: '', category: 'ZAKAT', description: '', isActive: true });
+    setForm({ code: '', name: '', category: 'ZAKAT', description: '', coaAccountId: '', isActive: true });
     setModalOpen(true);
   };
 
@@ -35,6 +46,7 @@ export function FundTypesPage() {
       name: r.name,
       category: r.category,
       description: r.description || '',
+      coaAccountId: r.coaAccountId ? String(r.coaAccountId) : (r.coaAccount?.id ? String(r.coaAccount.id) : ''),
       isActive: r.isActive,
     });
     setModalOpen(true);
@@ -42,10 +54,11 @@ export function FundTypesPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = { ...form, coaAccountId: form.coaAccountId ? Number(form.coaAccountId) : null };
     if (editing) {
-      await api.put(`/masters/fund-types/${editing.id}`, form);
+      await api.put(`/masters/fund-types/${editing.id}`, payload);
     } else {
-      await api.post('/masters/fund-types', form);
+      await api.post('/masters/fund-types', payload);
     }
     setModalOpen(false);
     load();
@@ -76,6 +89,7 @@ export function FundTypesPage() {
                 <th className="px-4 py-3">Kode</th>
                 <th className="px-4 py-3">Nama Akad</th>
                 <th className="px-4 py-3">Kategori</th>
+                <th className="px-4 py-3">Akun COA Pendapatan</th>
                 <th className="px-4 py-3 text-center">Campaign</th>
                 <th className="px-4 py-3 text-center">Item Donasi</th>
                 <th className="px-4 py-3">Status</th>
@@ -95,6 +109,7 @@ export function FundTypesPage() {
                       {r.category}
                     </span>
                   </td>
+                  <td className="px-4 py-3 text-xs text-slate-600">{r.coaAccount ? `${r.coaAccount.code} ${r.coaAccount.name}` : '-'}</td>
                   <td className="px-4 py-3 text-center">{r._count?.campaigns || 0}</td>
                   <td className="px-4 py-3 text-center font-semibold">{r._count?.donationItems || 0}</td>
                   <td className="px-4 py-3">
@@ -135,6 +150,13 @@ export function FundTypesPage() {
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-medium">Nama Akad *</label>
               <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Akun COA Pendapatan</label>
+              <select value={form.coaAccountId} onChange={(e) => setForm({ ...form, coaAccountId: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="">-- Default by kategori --</option>
+                {coaAccounts.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name}</option>)}
+              </select>
             </div>
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-medium">Keterangan</label>

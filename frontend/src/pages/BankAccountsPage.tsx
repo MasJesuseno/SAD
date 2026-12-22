@@ -9,6 +9,7 @@ export function BankAccountsPage() {
   const [items, setItems] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [fundTypes, setFundTypes] = useState<any[]>([]);
+  const [coaAccounts, setCoaAccounts] = useState<any[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [form, setForm] = useState({
@@ -18,6 +19,7 @@ export function BankAccountsPage() {
     accountHolder: 'LAZISMU',
     currency: 'IDR',
     defaultFundTypeId: '',
+    coaAccountId: '',
     isActive: true,
   });
 
@@ -28,8 +30,18 @@ export function BankAccountsPage() {
     setFundTypes(m.data.fundTypes || []);
   };
 
+  const loadCoa = async () => {
+    try {
+      const res = await api.get('/finance/coa');
+      setCoaAccounts(res.data.filter((c: any) => c.isActive && c.type === 'ASSET'));
+    } catch {
+      setCoaAccounts([]);
+    }
+  };
+
   useEffect(() => {
     load();
+    loadCoa();
   }, []);
 
   const openCreate = () => {
@@ -41,6 +53,7 @@ export function BankAccountsPage() {
       accountHolder: 'LAZISMU',
       currency: 'IDR',
       defaultFundTypeId: '',
+      coaAccountId: '',
       isActive: true,
     });
     setModalOpen(true);
@@ -55,6 +68,7 @@ export function BankAccountsPage() {
       accountHolder: r.accountHolder || 'LAZISMU',
       currency: r.currency || 'IDR',
       defaultFundTypeId: r.defaultFundTypeId ? String(r.defaultFundTypeId) : '',
+      coaAccountId: r.coaAccountId ? String(r.coaAccountId) : (r.coaAccount?.id ? String(r.coaAccount.id) : ''),
       isActive: r.isActive,
     });
     setModalOpen(true);
@@ -66,6 +80,7 @@ export function BankAccountsPage() {
       ...form,
       branchId: Number(form.branchId),
       defaultFundTypeId: form.defaultFundTypeId ? Number(form.defaultFundTypeId) : null,
+      coaAccountId: form.coaAccountId ? Number(form.coaAccountId) : null,
     };
     if (editing) {
       await api.put(`/masters/bank-accounts/${editing.id}`, payload);
@@ -102,6 +117,7 @@ export function BankAccountsPage() {
                 <th className="px-4 py-3">Nomor Rekening</th>
                 <th className="px-4 py-3">Cabang</th>
                 <th className="px-4 py-3">Akad Default (Hamba Allah)</th>
+                <th className="px-4 py-3">Akun COA Debit (Aset)</th>
                 <th className="px-4 py-3 text-center">Donasi / Mutasi</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Aksi</th>
@@ -117,6 +133,7 @@ export function BankAccountsPage() {
                   <td className="px-4 py-3 font-mono text-xs">{r.accountNumber}</td>
                   <td className="px-4 py-3 text-xs">{r.branch?.name}</td>
                   <td className="px-4 py-3 text-xs font-medium text-orange-700">{r.defaultFundType?.name || '-'}</td>
+                  <td className="px-4 py-3 text-xs text-slate-600">{r.coaAccount ? `${r.coaAccount.code} ${r.coaAccount.name}` : '-'}</td>
                   <td className="px-4 py-3 text-center text-xs">{r._count?.donations || 0} / {r._count?.bankMutations || 0}</td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${r.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
@@ -166,6 +183,13 @@ export function BankAccountsPage() {
               <select value={form.defaultFundTypeId} onChange={(e) => setForm({ ...form, defaultFundTypeId: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                 <option value="">-- Pilih Akad Default --</option>
                 {fundTypes.map((ft) => <option key={ft.id} value={ft.id}>{ft.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Akun COA Debit (Aset)</label>
+              <select value={form.coaAccountId} onChange={(e) => setForm({ ...form, coaAccountId: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="">-- Default (Bank 1102) --</option>
+                {coaAccounts.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name}</option>)}
               </select>
             </div>
             <div>

@@ -104,6 +104,12 @@ export function DonationsPage() {
   const [emailSending, setEmailSending] = useState(false);
   const [emailFeedback, setEmailFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  // Reklasifikasi jenis dana
+  const [reclassifyTarget, setReclassifyTarget] = useState<any>(null);
+  const [reclassifyFundTypeId, setReclassifyFundTypeId] = useState('');
+  const [reclassifyReason, setReclassifyReason] = useState('');
+  const [reclassifySaving, setReclassifySaving] = useState(false);
+
   type FilterOverrides = {
     search?: string;
     status?: string;
@@ -763,6 +769,20 @@ export function DonationsPage() {
                               <UserCheck className="h-3.5 w-3.5" /> Klaim
                             </button>
                           )}
+
+                          {!isVoid && hasPermission('donations.view') && (
+                            <button
+                              onClick={() => {
+                                setReclassifyTarget(d);
+                                setReclassifyFundTypeId(d.items?.[0]?.fundType?.id?.toString() || '');
+                                setReclassifyReason('');
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                              title="Ajukan reklasifikasi jenis dana"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" /> Ajukan Reklas
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1235,6 +1255,72 @@ export function DonationsPage() {
           </form>
         )}
       </Modal>
+
+      {/* Modal Reklasifikasi Jenis Dana */}
+      <Modal
+        open={Boolean(reclassifyTarget)}
+        title={reclassifyTarget ? `Ubah Jenis Dana — ${reclassifyTarget.receiptNumber}` : ''}
+        onClose={() => setReclassifyTarget(null)}
+      >
+        {reclassifyTarget && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900">
+              Nominal: <b>{formatRupiah(reclassifyTarget.totalAmount)}</b>. Perubahan akan membuat jurnal penyesuaian dan memperbarui jenis dana donasi.
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Jenis Dana Baru *</label>
+              <select
+                value={reclassifyFundTypeId}
+                onChange={(e) => setReclassifyFundTypeId(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                {masters.fundTypes.map((ft: any) => (
+                  <option key={ft.id} value={ft.id}>{ft.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Alasan *</label>
+              <textarea
+                required
+                minLength={3}
+                rows={3}
+                value={reclassifyReason}
+                onChange={(e) => setReclassifyReason(e.target.value)}
+                placeholder="Contoh: Donatur mengonfirmasi donasi seharusnya Infak, bukan Zakat."
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setReclassifyTarget(null)} className="rounded-xl border px-4 py-2 text-sm">Batal</button>
+              <button
+                type="button"
+                disabled={reclassifySaving || !reclassifyFundTypeId || reclassifyReason.trim().length < 3}
+                onClick={async () => {
+                  if (!reclassifyTarget) return;
+                  setReclassifySaving(true);
+                  try {
+                    await api.post(`/donations/${reclassifyTarget.id}/reclassify-requests`, {
+                      newFundTypeId: Number(reclassifyFundTypeId),
+                      reason: reclassifyReason,
+                    });
+                    setReclassifyTarget(null);
+                    load(page);
+                  } catch (e: any) {
+                    alert(e?.response?.data?.message || 'Gagal reklasifikasi');
+                  } finally {
+                    setReclassifySaving(false);
+                  }
+                }}
+                className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {reclassifySaving ? 'Menyimpan...' : 'Simpan Reklasifikasi'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
     </div>
   );
 }

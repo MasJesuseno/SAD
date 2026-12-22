@@ -9,37 +9,55 @@ const GROUPS = ['BANK', 'CASH', 'DIGITAL', 'CROWDFUNDING', 'PAYROLL'];
 export function PaymentChannelsPage() {
   const { hasPermission } = useAuth();
   const [items, setItems] = useState<any[]>([]);
+  const [coaAccounts, setCoaAccounts] = useState<any[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
-  const [form, setForm] = useState({ code: '', name: '', group: 'BANK', isActive: true });
+  const [form, setForm] = useState({ code: '', name: '', group: 'BANK', coaAccountId: '', isActive: true });
 
   const load = async () => {
     const res = await api.get('/masters/payment-channels');
     setItems(res.data);
   };
 
+  const loadCoa = async () => {
+    try {
+      const res = await api.get('/finance/coa');
+      setCoaAccounts(res.data.filter((c: any) => c.isActive && c.type === 'ASSET'));
+    } catch {
+      setCoaAccounts([]);
+    }
+  };
+
   useEffect(() => {
     load();
+    loadCoa();
   }, []);
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ code: '', name: '', group: 'BANK', isActive: true });
+    setForm({ code: '', name: '', group: 'BANK', coaAccountId: '', isActive: true });
     setModalOpen(true);
   };
 
   const openEdit = (r: any) => {
     setEditing(r);
-    setForm({ code: r.code, name: r.name, group: r.group, isActive: r.isActive });
+    setForm({
+      code: r.code,
+      name: r.name,
+      group: r.group,
+      coaAccountId: r.coaAccountId ? String(r.coaAccountId) : (r.coaAccount?.id ? String(r.coaAccount.id) : ''),
+      isActive: r.isActive,
+    });
     setModalOpen(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = { ...form, coaAccountId: form.coaAccountId ? Number(form.coaAccountId) : null };
     if (editing) {
-      await api.put(`/masters/payment-channels/${editing.id}`, form);
+      await api.put(`/masters/payment-channels/${editing.id}`, payload);
     } else {
-      await api.post('/masters/payment-channels', form);
+      await api.post('/masters/payment-channels', payload);
     }
     setModalOpen(false);
     load();
@@ -69,6 +87,7 @@ export function PaymentChannelsPage() {
               <th className="px-4 py-3">Kode</th>
               <th className="px-4 py-3">Nama Metode</th>
               <th className="px-4 py-3">Grup</th>
+              <th className="px-4 py-3">Akun COA Debit (Aset)</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3 text-right">Aksi</th>
             </tr>
@@ -81,6 +100,7 @@ export function PaymentChannelsPage() {
                 <td className="px-4 py-3">
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">{r.group}</span>
                 </td>
+                <td className="px-4 py-3 text-xs text-slate-600">{r.coaAccount ? `${r.coaAccount.code} ${r.coaAccount.name}` : '-'}</td>
                 <td className="px-4 py-3">
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${r.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
                     {r.isActive ? 'Aktif' : 'Nonaktif'}
@@ -118,6 +138,13 @@ export function PaymentChannelsPage() {
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-medium">Nama Metode *</label>
               <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-medium">Akun COA Debit (Aset)</label>
+              <select value={form.coaAccountId} onChange={(e) => setForm({ ...form, coaAccountId: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="">-- Default by grup --</option>
+                {coaAccounts.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name}</option>)}
+              </select>
             </div>
             {editing && (
               <label className="sm:col-span-2 flex items-center gap-2 text-xs font-medium">

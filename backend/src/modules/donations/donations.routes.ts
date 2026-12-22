@@ -3,12 +3,13 @@ import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
 import PDFDocument from 'pdfkit';
-import { DonationStatus } from '@prisma/client';
+import { DonationStatus, JournalStatus } from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import { authenticate, getBranchFilter, isOwnDataOnly, requirePermission } from '../../middleware/auth';
 import { recordAudit } from '../../middleware/audit';
 import { formatRupiah, generateReceiptNumber, parsePagination } from '../../utils/helpers';
 import { generateDonationReceiptPdf } from '../../utils/donationReceiptPdf';
+import { createDonationJournal, ensureDonationJournal } from '../../utils/donationJournal';
 import { generateDonationReceiptThermalPdf } from '../../utils/donationReceiptThermalPdf';
 import { sendExcelWorkbook } from '../../utils/excelExport';
 
@@ -252,8 +253,8 @@ router.post('/', requirePermission('donations.create'), async (req, res, next) =
         counter: true,
         fundraiser: true,
         donor: true,
-        paymentChannel: true,
-        bankAccount: true,
+        paymentChannel: { include: { coaAccount: true } },
+        bankAccount: { include: { coaAccount: true } },
         items: { include: { fundType: true, campaign: true } },
       },
     });
@@ -266,6 +267,9 @@ router.post('/', requirePermission('donations.create'), async (req, res, next) =
       summary: `Input donasi ${created.receiptNumber} [NEW] sebesar ${formatRupiah(totalAmount)} (${created.counter?.name || created.branch.name})`,
       newValues: { receiptNumber, status: 'NEW', totalAmount, branchId: snapshotBranchId, counterId: snapshotCounterId },
     });
+
+    // Auto-jurnal akuntansi (COA) untuk donasi masuk
+    await createDonationJournal(created, req.user!.id);
 
     res.status(201).json(created);
   } catch (err) {
@@ -369,6 +373,17 @@ router.post('/:id/approve-void', requirePermission('donations.approve_void'), as
       newValues: { status: updated.status, notes: body.notes ?? null },
     });
 
+    if (body.approve) {
+      try {
+        await prisma.journalEntry.updateMany({
+          where: { donationId: id, status: { not: 'VOIDED' } },
+          data: { status: JournalStatus.VOIDED, voidedAt: new Date() },
+        });
+      } catch (e) {
+        console.error('Void journal failed:', e);
+      }
+    }
+
     res.json(updated);
   } catch (err) {
     next(err);
@@ -395,6 +410,8 @@ router.post('/:id/settle', requirePermission('donations.settle'), async (req, re
         settledAt: new Date(),
       },
     });
+
+    await ensureDonationJournal(id, req.user!.id);
 
     await recordAudit({
       req,
@@ -705,6 +722,281 @@ router.get('/:id/receipt.pdf', requirePermission('donations.view'), async (req, 
       res.status(400).json({ message: err.message });
       return;
     }
+    next(err);
+  }
+});
+
+
+// ---------- REKLASIFIKASI JENIS DANA DONASI ----------
+router.post('/:id/reclassify', requirePermission('journal.post'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const body = z
+      .object({
+        newFundTypeId: z.coerce.number().int().positive(),
+        reason: z.string().min(3).max(300),
+      })
+      .parse(req.body);
+
+    const donation = await prisma.donation.findUniqueOrThrow({
+      where: { id },
+      include: { items: { include: { fundType: true } } },
+    });
+    if (donation.status === 'VOID') {
+      res.status(400).json({ message: 'Donasi VOID tidak dapat direklasifikasi' });
+      return;
+    }
+
+    const newFundType = await prisma.fundType.findUniqueOrThrow({ where: { id: body.newFundTypeId } });
+    if (!newFundType.coaAccountId) {
+      res.status(400).json({ message: 'Akun COA untuk jenis dana baru belum diatur' });
+      return;
+    }
+
+    // group old fund types
+    const oldGroups = new Map<number, { fundType: any; amount: number }>();
+    for (const it of donation.items) {
+      const cur = oldGroups.get(it.fundTypeId) || { fundType: it.fundType, amount: 0 };
+      cur.amount += Number(it.amount);
+      oldGroups.set(it.fundTypeId, cur);
+    }
+
+    const linesToCreate: any[] = [];
+    let total = 0;
+    for (const [oldId, g] of oldGroups) {
+      if (oldId === body.newFundTypeId) continue;
+      if (!g.fundType.coaAccountId) {
+        res.status(400).json({ message: `Akun COA untuk jenis dana lama (${g.fundType.name}) belum diatur` });
+        return;
+      }
+      linesToCreate.push({ coaAccountId: g.fundType.coaAccountId, debit: g.amount, credit: 0, description: `Reklasifikasi dari ${g.fundType.name}` });
+      total += g.amount;
+    }
+    if (linesToCreate.length > 0) {
+      linesToCreate.push({ coaAccountId: newFundType.coaAccountId, debit: 0, credit: total, description: `Reklasifikasi ke ${newFundType.name}` });
+    }
+
+    if (linesToCreate.length > 0) {
+      const entryNumber = `RKL-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Date.now().toString().slice(-6)}`;
+      await prisma.journalEntry.create({
+        data: {
+          entryNumber,
+          entryDate: new Date(),
+          description: `Reklasifikasi jenis dana donasi ${donation.receiptNumber}: ${body.reason}`,
+          status: JournalStatus.POSTED,
+          sourceType: 'RECLASSIFY',
+          sourceId: donation.id,
+          donationId: donation.id,
+          createdById: req.user!.id,
+          postedById: req.user!.id,
+          postedAt: new Date(),
+          lines: { create: linesToCreate },
+        },
+      });
+    }
+
+    await prisma.donationItem.updateMany({
+      where: { donationId: id },
+      data: { fundTypeId: body.newFundTypeId },
+    });
+
+    await recordAudit({
+      req,
+      action: 'RECLASSIFY_DONATION',
+      entityType: 'Donation',
+      entityId: id,
+      summary: `Reklasifikasi donasi ${donation.receiptNumber} ke ${newFundType.name}`,
+      oldValues: { fundTypeIds: [...oldGroups.keys()] },
+      newValues: { fundTypeId: body.newFundTypeId, reason: body.reason },
+    });
+
+    res.json({ message: 'Reklasifikasi berhasil' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+
+
+// ---------- PENGAJUAN REKLASIFIKASI JENIS DANA (CRM) ----------
+router.post('/:id/reclassify-requests', requirePermission('donations.view'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const body = z
+      .object({
+        newFundTypeId: z.coerce.number().int().positive(),
+        reason: z.string().min(3).max(300),
+      })
+      .parse(req.body);
+
+    const donation = await prisma.donation.findUniqueOrThrow({ where: { id } });
+    if (donation.status === 'VOID') {
+      res.status(400).json({ message: 'Donasi VOID tidak dapat direklasifikasi' });
+      return;
+    }
+    await prisma.fundType.findUniqueOrThrow({ where: { id: body.newFundTypeId } });
+
+    const created = await prisma.donationReclassifyRequest.create({
+      data: {
+        donationId: id,
+        newFundTypeId: body.newFundTypeId,
+        reason: body.reason,
+        requestedById: req.user!.id,
+      },
+    });
+    await recordAudit({
+      req,
+      action: 'REQUEST_RECLASSIFY_DONATION',
+      entityType: 'Donation',
+      entityId: id,
+      summary: `Pengajuan reklasifikasi donasi ${donation.receiptNumber}`,
+    });
+    res.status(201).json(created);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- DAFTAR PENGAJUAN REKLASIFIKASI (KEUANGAN) ----------
+router.get('/reclassify-requests', requirePermission('journal.post'), async (req, res, next) => {
+  try {
+    const status = req.query.status ? String(req.query.status) : 'PENDING';
+    const items = await prisma.donationReclassifyRequest.findMany({
+      where: status ? { status } : {},
+      orderBy: { createdAt: 'desc' },
+    });
+    const donationIds = [...new Set(items.map((r) => r.donationId))];
+    const fundTypeIds = [...new Set(items.map((r) => r.newFundTypeId))];
+    const [donations, fundTypes] = await Promise.all([
+      prisma.donation.findMany({
+        where: { id: { in: donationIds } },
+        select: { id: true, receiptNumber: true, totalAmount: true, donationDate: true, donor: { select: { name: true } }, isAnonymous: true },
+      }),
+      prisma.fundType.findMany({ where: { id: { in: fundTypeIds } }, select: { id: true, name: true, code: true } }),
+    ]);
+    const donationMap = new Map(donations.map((d) => [d.id, d]));
+    const fundTypeMap = new Map(fundTypes.map((f) => [f.id, f]));
+    res.json(
+      items.map((r) => ({
+        ...r,
+        donation: donationMap.get(r.donationId) || null,
+        newFundType: fundTypeMap.get(r.newFundTypeId) || null,
+      }))
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- PERSETUJUAN REKLASIFIKASI (KEUANGAN) ----------
+router.post('/reclassify-requests/:id/approve', requirePermission('journal.post'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const request = await prisma.donationReclassifyRequest.findUniqueOrThrow({ where: { id } });
+    if (request.status !== 'PENDING') {
+      res.status(400).json({ message: 'Pengajuan sudah diproses' });
+      return;
+    }
+
+    const donation = await prisma.donation.findUniqueOrThrow({
+      where: { id: request.donationId },
+      include: { items: { include: { fundType: true } } },
+    });
+    if (donation.status === 'VOID') {
+      res.status(400).json({ message: 'Donasi VOID tidak dapat direklasifikasi' });
+      return;
+    }
+
+    const newFundType = await prisma.fundType.findUniqueOrThrow({ where: { id: request.newFundTypeId } });
+    if (!newFundType.coaAccountId) {
+      res.status(400).json({ message: 'Akun COA untuk jenis dana baru belum diatur' });
+      return;
+    }
+
+    const oldGroups = new Map<number, { fundType: any; amount: number }>();
+    for (const it of donation.items) {
+      const cur = oldGroups.get(it.fundTypeId) || { fundType: it.fundType, amount: 0 };
+      cur.amount += Number(it.amount);
+      oldGroups.set(it.fundTypeId, cur);
+    }
+
+    const linesToCreate: any[] = [];
+    let total = 0;
+    for (const [oldId, g] of oldGroups) {
+      if (oldId === request.newFundTypeId) continue;
+      if (!g.fundType.coaAccountId) {
+        res.status(400).json({ message: `Akun COA untuk jenis dana lama (${g.fundType.name}) belum diatur` });
+        return;
+      }
+      linesToCreate.push({ coaAccountId: g.fundType.coaAccountId, debit: g.amount, credit: 0, description: `Reklasifikasi dari ${g.fundType.name}` });
+      total += g.amount;
+    }
+    if (linesToCreate.length > 0) {
+      linesToCreate.push({ coaAccountId: newFundType.coaAccountId, debit: 0, credit: total, description: `Reklasifikasi ke ${newFundType.name}` });
+      const entryNumber = `RKL-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Date.now().toString().slice(-6)}`;
+      await prisma.journalEntry.create({
+        data: {
+          entryNumber,
+          entryDate: new Date(),
+          description: `Reklasifikasi jenis dana donasi ${donation.receiptNumber}: ${request.reason}`,
+          status: JournalStatus.POSTED,
+          sourceType: 'RECLASSIFY',
+          sourceId: donation.id,
+          donationId: donation.id,
+          createdById: req.user!.id,
+          postedById: req.user!.id,
+          postedAt: new Date(),
+          lines: { create: linesToCreate },
+        },
+      });
+    }
+
+    await prisma.donationItem.updateMany({
+      where: { donationId: donation.id },
+      data: { fundTypeId: request.newFundTypeId },
+    });
+
+    await prisma.donationReclassifyRequest.update({
+      where: { id },
+      data: { status: 'APPROVED', approvedById: req.user!.id, approvedAt: new Date() },
+    });
+
+    await recordAudit({
+      req,
+      action: 'APPROVE_RECLASSIFY_DONATION',
+      entityType: 'Donation',
+      entityId: donation.id,
+      summary: `Persetujuan reklasifikasi donasi ${donation.receiptNumber} ke ${newFundType.name}`,
+    });
+
+    res.json({ message: 'Reklasifikasi disetujui' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/reclassify-requests/:id/reject', requirePermission('journal.post'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const body = z.object({ notes: z.string().min(3).max(300) }).parse(req.body);
+    const request = await prisma.donationReclassifyRequest.findUniqueOrThrow({ where: { id } });
+    if (request.status !== 'PENDING') {
+      res.status(400).json({ message: 'Pengajuan sudah diproses' });
+      return;
+    }
+    await prisma.donationReclassifyRequest.update({
+      where: { id },
+      data: { status: 'REJECTED', approvedById: req.user!.id, approvedAt: new Date(), rejectionReason: body.notes },
+    });
+    await recordAudit({
+      req,
+      action: 'REJECT_RECLASSIFY_DONATION',
+      entityType: 'DonationReclassifyRequest',
+      entityId: id,
+      summary: `Penolakan reklasifikasi pengajuan #${id}`,
+    });
+    res.json({ message: 'Pengajuan ditolak' });
+  } catch (err) {
     next(err);
   }
 });
