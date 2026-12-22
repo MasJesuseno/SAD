@@ -59,7 +59,7 @@ interface NavItem {
   end?: boolean;
 }
 
-const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
+export const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: 'Utama',
     items: [

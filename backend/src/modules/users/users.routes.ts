@@ -442,6 +442,43 @@ router.post('/roles', requirePermission('users.manage'), async (req, res, next) 
   }
 });
 
+router.put('/roles/:id', requirePermission('users.manage'), async (req, res, next) => {
+  try {
+    const roleId = Number(req.params.id);
+    const body = z
+      .object({
+        code: z.string().min(2).max(40).optional(),
+        name: z.string().min(2).max(80).optional(),
+        description: z.string().max(250).optional().nullable(),
+        scopeLevel: z.nativeEnum(ScopeLevel).optional(),
+      })
+      .parse(req.body);
+
+    const updated = await prisma.role.update({
+      where: { id: roleId },
+      data: {
+        ...(body.code ? { code: body.code.toUpperCase() } : {}),
+        ...(body.name ? { name: body.name } : {}),
+        ...(body.description !== undefined ? { description: body.description } : {}),
+        ...(body.scopeLevel ? { scopeLevel: body.scopeLevel } : {}),
+      },
+    });
+
+    await recordAudit({
+      req,
+      action: 'UPDATE_ROLE',
+      entityType: 'Role',
+      entityId: roleId,
+      summary: `Update role ${updated.code} (${updated.name})`,
+      newValues: body,
+    });
+
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.put('/roles/:id/permissions', requirePermission('users.manage'), async (req, res, next) => {
   try {
     const roleId = Number(req.params.id);
